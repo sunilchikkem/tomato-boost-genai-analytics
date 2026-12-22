@@ -1,0 +1,213 @@
+{
+  "analysis_week_definition": "Monday 2026-04-06 anchored, seven-day analysis weeks",
+  "week_20_dates": [
+    "2026-08-17",
+    "2026-08-23"
+  ],
+  "week_21_dates": [
+    "2026-08-24",
+    "2026-08-30"
+  ],
+  "city_comparison": [
+    {
+      "city": "Kolkata",
+      "week20_gmv_inr": 1886167.0,
+      "week21_gmv_inr": 1495020.0,
+      "gmv_change_inr": -391147.0,
+      "gmv_change_pct": -0.207376653286798,
+      "orders_change_pct": -0.19138755980861244,
+      "sessions_change_pct": -0.014340927583401109,
+      "aov_change_pct": -0.019773494301424832
+    },
+    {
+      "city": "Bengaluru",
+      "week20_gmv_inr": 1932959.0,
+      "week21_gmv_inr": 1854873.0,
+      "gmv_change_inr": -78086.0,
+      "gmv_change_pct": -0.04039713206539819,
+      "orders_change_pct": -0.02199457667972282,
+      "sessions_change_pct": -0.02959541093456519,
+      "aov_change_pct": -0.018816414456271247
+    },
+    {
+      "city": "Hyderabad",
+      "week20_gmv_inr": 1742063.0,
+      "week21_gmv_inr": 1717147.0,
+      "gmv_change_inr": -24916.0,
+      "gmv_change_pct": -0.014302582627608751,
+      "orders_change_pct": 0.006589268904926282,
+      "sessions_change_pct": 0.005569700827498414,
+      "aov_change_pct": -0.020755090659036357
+    },
+    {
+      "city": "Chennai",
+      "week20_gmv_inr": 1956897.0,
+      "week21_gmv_inr": 1957696.0,
+      "gmv_change_inr": 799.0,
+      "gmv_change_pct": 0.0004082994659402317,
+      "orders_change_pct": -0.001174053419430554,
+      "sessions_change_pct": -0.007753864506188202,
+      "aov_change_pct": 0.0015842128358678487
+    },
+    {
+      "city": "Delhi",
+      "week20_gmv_inr": 1960441.0,
+      "week21_gmv_inr": 2032651.0,
+      "gmv_change_inr": 72210.0,
+      "gmv_change_pct": 0.03683354918612691,
+      "orders_change_pct": 0.0403201897420693,
+      "sessions_change_pct": 0.06283361293274359,
+      "aov_change_pct": -0.0033515071516653228
+    },
+    {
+      "city": "Ahmedabad",
+      "week20_gmv_inr": 1957909.0,
+      "week21_gmv_inr": 2030358.0,
+      "gmv_change_inr": 72449.0,
+      "gmv_change_pct": 0.037003251938675374,
+      "orders_change_pct": 0.030562696372465004,
+      "sessions_change_pct": 0.031245472545516018,
+      "aov_change_pct": 0.0062495523939307684
+    },
+    {
+      "city": "Jaipur",
+      "week20_gmv_inr": 2154562.0,
+      "week21_gmv_inr": 2251425.0,
+      "gmv_change_inr": 96863.0,
+      "gmv_change_pct": 0.04495716530784444,
+      "orders_change_pct": 0.024006622516556275,
+      "sessions_change_pct": 0.047862929509265184,
+      "aov_change_pct": 0.020459382127628434
+    },
+    {
+      "city": "Mumbai",
+      "week20_gmv_inr": 1659895.0,
+      "week21_gmv_inr": 1817580.0,
+      "gmv_change_inr": 157685.0,
+      "gmv_change_pct": 0.09499697270008034,
+      "orders_change_pct": 0.07742782152230965,
+      "sessions_change_pct": 0.0707053849577215,
+      "aov_change_pct": 0.016306569059027165
+    },
+    {
+      "city": "Pune",
+      "week20_gmv_inr": 1918831.0,
+      "week21_gmv_inr": 2113718.0,
+      "gmv_change_inr": 194887.0,
+      "gmv_change_pct": 0.10156548440170088,
+      "orders_change_pct": 0.08709175738724717,
+      "sessions_change_pct": 0.07796645812522995,
+      "aov_change_pct": 0.013314172346629016
+    }
+  ],
+  "kolkata": {
+    "gmv_week20_inr": 1886167.0,
+    "gmv_week21_inr": 1495020.0,
+    "gmv_change_inr": -391147.0,
+    "gmv_change_pct": -0.207376653286798,
+    "orders_week20": 3344,
+    "orders_week21": 2704,
+    "orders_change_pct": -0.19138755980861244,
+    "sessions_week20": 19664,
+    "sessions_week21": 19382,
+    "sessions_change_pct": -0.014340927583401109,
+    "aov_week20_inr": 564.0451555023924,
+    "aov_week21_inr": 552.8920118343195,
+    "aov_change_pct": -0.019773494301424832,
+    "mean_rain_week20_mm": 12.971428571428572,
+    "mean_rain_week21_mm": 34.385714285714286,
+    "decomposition_inr": {
+      "traffic": -27049.384357200976,
+      "conversion": -333939.5151643302,
+      "order_value": -30158.10047846901,
+      "sum": -391147.0000000002,
+      "observed_change": -391147.0
+    },
+    "android_7_4_0": {
+      "sessions": 7606,
+      "delivered_orders": 710,
+      "orders_per_session": 0.09334735734946095,
+      "week21_android_7_4_1_orders_per_session": 0.171751968503937,
+      "week20_android_7_3_5_orders_per_session": 0.17083541770885444,
+      "counterfactual_expected_orders_at_7_4_1_rate": 1306.3454724409448,
+      "estimated_missing_orders": 596.3454724409448,
+      "estimated_missing_gmv_inr": 333849.31409005204,
+      "estimated_share_of_observed_gmv_drop": 0.85351367667412
+    },
+    "app_version_detail": [
+      {
+        "analysis_week": 20,
+        "platform": "android",
+        "app_version": "7.3.5",
+        "sessions": 11994,
+        "delivered_orders": 2049,
+        "gmv_inr": 1159005.0,
+        "orders_per_session": 0.17083541770885444
+      },
+      {
+        "analysis_week": 20,
+        "platform": "ios",
+        "app_version": "7.3.4",
+        "sessions": 6082,
+        "delivered_orders": 1026,
+        "gmv_inr": 571724.0,
+        "orders_per_session": 0.16869450838539954
+      },
+      {
+        "analysis_week": 20,
+        "platform": "web",
+        "app_version": "web",
+        "sessions": 1588,
+        "delivered_orders": 269,
+        "gmv_inr": 155438.0,
+        "orders_per_session": 0.16939546599496222
+      },
+      {
+        "analysis_week": 21,
+        "platform": "android",
+        "app_version": "7.3.5",
+        "sessions": 2578,
+        "delivered_orders": 447,
+        "gmv_inr": 240313.0,
+        "orders_per_session": 0.1733902249806051
+      },
+      {
+        "analysis_week": 21,
+        "platform": "android",
+        "app_version": "7.4.0",
+        "sessions": 7606,
+        "delivered_orders": 710,
+        "gmv_inr": 397476.0,
+        "orders_per_session": 0.09334735734946095
+      },
+      {
+        "analysis_week": 21,
+        "platform": "android",
+        "app_version": "7.4.1",
+        "sessions": 2032,
+        "delivered_orders": 349,
+        "gmv_inr": 201105.0,
+        "orders_per_session": 0.171751968503937
+      },
+      {
+        "analysis_week": 21,
+        "platform": "ios",
+        "app_version": "7.3.4",
+        "sessions": 5725,
+        "delivered_orders": 952,
+        "gmv_inr": 525382.0,
+        "orders_per_session": 0.1662882096069869
+      },
+      {
+        "analysis_week": 21,
+        "platform": "web",
+        "app_version": "web",
+        "sessions": 1441,
+        "delivered_orders": 246,
+        "gmv_inr": 130744.0,
+        "orders_per_session": 0.1707147814018043
+      }
+    ]
+  },
+  "interpretation": "The Kolkata week-21 drop is concentrated in Android 7.4.0, whose orders-per-session rate is far below 7.4.1 in the same city and week. Applying the 7.4.1 aggregate rate to 7.4.0 sessions estimates the potential shortfall; this is a segment counterfactual, not proof of causality. Rainfall also rose sharply, and session-level data cannot separate version effects from user mix or other concurrent changes."
+}

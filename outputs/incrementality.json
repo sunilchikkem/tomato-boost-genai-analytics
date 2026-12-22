@@ -1,0 +1,97 @@
+{
+  "method": "Balanced city-week difference-in-differences with city and week fixed effects",
+  "treatment_cities": [
+    "Bengaluru",
+    "Chennai",
+    "Hyderabad",
+    "Pune"
+  ],
+  "treatment_period_weeks": [
+    9,
+    16
+  ],
+  "control_cities_launch_week": 17,
+  "pre_period_weeks": [
+    1,
+    8
+  ],
+  "treated_city_weeks": 32,
+  "effects": {
+    "delivered_orders": {
+      "estimate_per_city_week": 59.10625,
+      "ci95_per_city_week": [
+        8.730625000000003,
+        106.4125
+      ],
+      "treated_mean_change_per_week": 108.90625,
+      "control_mean_change_per_week": 49.8,
+      "bootstrap_replicates": 10000
+    },
+    "delivered_gmv_inr": {
+      "estimate_per_city_week": 29892.5625,
+      "ci95_per_city_week": [
+        -4193.8812499999985,
+        63953.17140625
+      ],
+      "treated_mean_change_per_week": 62282.6875,
+      "control_mean_change_per_week": 32390.125,
+      "bootstrap_replicates": 10000
+    },
+    "sessions": {
+      "estimate_per_city_week": 453.45625,
+      "ci95_per_city_week": [
+        132.25,
+        757.39375
+      ],
+      "treated_mean_change_per_week": 732.65625,
+      "control_mean_change_per_week": 279.2,
+      "bootstrap_replicates": 10000
+    }
+  },
+  "pretrend_slope_differences": {
+    "delivered_orders": {
+      "slope_difference_per_week": 1.4755952380951238,
+      "city_bootstrap_ci95": [
+        -6.719494047619139,
+        10.465565476190289
+      ],
+      "ci_includes_zero": true
+    },
+    "delivered_gmv_inr": {
+      "slope_difference_per_week": 2754.163690476206,
+      "city_bootstrap_ci95": [
+        -2518.3006547618434,
+        7757.532738095197
+      ],
+      "ci_includes_zero": true
+    },
+    "sessions": {
+      "slope_difference_per_week": -18.43928571428513,
+      "city_bootstrap_ci95": [
+        -62.535119047617755,
+        35.32083333333347
+      ],
+      "ci_includes_zero": true
+    }
+  },
+  "valid_click_spend_in_treatment_period_inr": 1904663.64,
+  "attributed_revenue_in_treatment_period_inr": 6758687.0,
+  "incremental_gmv_inr": 956562.0,
+  "incremental_gmv_ci95_inr": [
+    -134204.19999999995,
+    2046501.485
+  ],
+  "incremental_roas": 0.5022209590770579,
+  "incremental_roas_ci95": [
+    -0.07046084000427497,
+    1.0744687103913004
+  ],
+  "same_period_naive_attributed_roas": 3.5484937382434625,
+  "sql": "SELECT city.city_name, weekly.analysis_week, weekly.delivered_orders, weekly.delivered_gmv_inr, weekly.sessions, weekly.mean_rain_mm, weekly.festival_days FROM fact_city_week weekly JOIN dim_city city USING (city_id) WHERE weekly.analysis_week BETWEEN 1 AND 16 ORDER BY city.city_name, weekly.analysis_week",
+  "caveats": [
+    "The rollout comparison estimates a city-level launch effect, not an advertiser-level treatment effect.",
+    "Only nine cities (four early rollout and five later rollout) are available; city-bootstrap confidence intervals are unstable with so few clusters.",
+    "Parallel pre-trends are assessed over only eight pre-treatment weeks and do not prove the assumption.",
+    "Incremental ROAS is estimated net GMV divided by valid click spend; it is not the attributed ROAS reported by sales."
+  ]
+}

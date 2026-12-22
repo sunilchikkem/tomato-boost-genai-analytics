@@ -1,0 +1,8 @@
+file_name,total_rows,total_columns,columns
+ad_clicks.csv,804876,7,"click_id, restaurant_id, customer_id, click_ts, campaign_id, cost_inr, platform"
+ad_impressions.csv,30821,4,"campaign_id, date, impressions, viewable_impressions"
+calendar.csv,1638,5,"date, city, rain_mm, is_festival, festival_name"
+campaigns.csv,411,7,"campaign_id, restaurant_id, start_date, end_date, cpc_bid_inr, daily_budget_inr, objective"
+orders.csv,813135,12,"order_id, restaurant_id, customer_id, city, order_ts, platform, app_version, payment_method, items_value_inr, delivery_fee_inr, discount_inr, status"
+restaurants.csv,1080,7,"restaurant_id, name, city, cuisine, rating, avg_item_price, onboarded_at"
+sessions.csv,4920,5,"city, date, platform, app_version, sessions"
