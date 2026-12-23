@@ -179,7 +179,7 @@ def build_report() -> None:
     memo_text = (
         "<b>Decision:</b> The 3.75x figure is seven-day attributed ROAS, not proof of "
         "incremental return. The rollout estimate is 0.50x incremental ROAS "
-        "(95% city-bootstrap interval: -0.07x to 1.07x), so positive payback is "
+        "(95% city-bootstrap interval: -0.07x to 1.09x), so positive payback is "
         "not established. <b>Action:</b> Keep spend caps, test with randomized "
         "holdouts, and price against incremental contribution margin. Investigate "
         "the Kolkata Android 7.4.0 conversion anomaly; current evidence is diagnostic, "

@@ -10,14 +10,14 @@
   ],
   "city_comparison": [
     {
-      "city": "Kolkata",
-      "week20_gmv_inr": 1886167.0,
-      "week21_gmv_inr": 1495020.0,
-      "gmv_change_inr": -391147.0,
-      "gmv_change_pct": -0.207376653286798,
-      "orders_change_pct": -0.19138755980861244,
-      "sessions_change_pct": -0.014340927583401109,
-      "aov_change_pct": -0.019773494301424832
+      "city": "Ahmedabad",
+      "week20_gmv_inr": 1957909.0,
+      "week21_gmv_inr": 2030358.0,
+      "gmv_change_inr": 72449.0,
+      "gmv_change_pct": 0.037003251938675374,
+      "orders_change_pct": 0.030562696372465004,
+      "sessions_change_pct": 0.031245472545516018,
+      "aov_change_pct": 0.0062495523939307684
     },
     {
       "city": "Bengaluru",
@@ -28,16 +28,6 @@
       "orders_change_pct": -0.02199457667972282,
       "sessions_change_pct": -0.02959541093456519,
       "aov_change_pct": -0.018816414456271247
-    },
-    {
-      "city": "Hyderabad",
-      "week20_gmv_inr": 1742063.0,
-      "week21_gmv_inr": 1717147.0,
-      "gmv_change_inr": -24916.0,
-      "gmv_change_pct": -0.014302582627608751,
-      "orders_change_pct": 0.006589268904926282,
-      "sessions_change_pct": 0.005569700827498414,
-      "aov_change_pct": -0.020755090659036357
     },
     {
       "city": "Chennai",
@@ -60,14 +50,14 @@
       "aov_change_pct": -0.0033515071516653228
     },
     {
-      "city": "Ahmedabad",
-      "week20_gmv_inr": 1957909.0,
-      "week21_gmv_inr": 2030358.0,
-      "gmv_change_inr": 72449.0,
-      "gmv_change_pct": 0.037003251938675374,
-      "orders_change_pct": 0.030562696372465004,
-      "sessions_change_pct": 0.031245472545516018,
-      "aov_change_pct": 0.0062495523939307684
+      "city": "Hyderabad",
+      "week20_gmv_inr": 1742063.0,
+      "week21_gmv_inr": 1717147.0,
+      "gmv_change_inr": -24916.0,
+      "gmv_change_pct": -0.014302582627608751,
+      "orders_change_pct": 0.006589268904926282,
+      "sessions_change_pct": 0.005569700827498414,
+      "aov_change_pct": -0.020755090659036357
     },
     {
       "city": "Jaipur",
@@ -78,6 +68,16 @@
       "orders_change_pct": 0.024006622516556275,
       "sessions_change_pct": 0.047862929509265184,
       "aov_change_pct": 0.020459382127628434
+    },
+    {
+      "city": "Kolkata",
+      "week20_gmv_inr": 1886167.0,
+      "week21_gmv_inr": 1495020.0,
+      "gmv_change_inr": -391147.0,
+      "gmv_change_pct": -0.207376653286798,
+      "orders_change_pct": -0.19138755980861244,
+      "sessions_change_pct": -0.014340927583401109,
+      "aov_change_pct": -0.019773494301424832
     },
     {
       "city": "Mumbai",
@@ -127,12 +127,13 @@
       "sessions": 7606,
       "delivered_orders": 710,
       "orders_per_session": 0.09334735734946095,
-      "week21_android_7_4_1_orders_per_session": 0.171751968503937,
-      "week20_android_7_3_5_orders_per_session": 0.17083541770885444,
-      "counterfactual_expected_orders_at_7_4_1_rate": 1306.3454724409448,
+      "comparison_orders_per_session": 0.171751968503937,
+      "counterfactual_expected_orders": 1306.3454724409448,
       "estimated_missing_orders": 596.3454724409448,
       "estimated_missing_gmv_inr": 333849.31409005204,
-      "estimated_share_of_observed_gmv_drop": 0.85351367667412
+      "estimated_share_of_observed_gmv_drop": 0.85351367667412,
+      "week21_android_7_4_1_orders_per_session": 0.171751968503937,
+      "week20_android_7_3_5_orders_per_session": 0.17083541770885444
     },
     "app_version_detail": [
       {
@@ -208,6 +209,19 @@
         "orders_per_session": 0.1707147814018043
       }
     ]
+  },
+  "all_india": {
+    "gmv_week20_inr": 17169724.0,
+    "gmv_week21_inr": 17270468.0,
+    "gmv_change_inr": 100744.0,
+    "gmv_change_pct": 0.005867537532927125
+  },
+  "decomposition_method": "Sequential exact decomposition: traffic first, then orders per session, then delivered net order value.",
+  "counterfactual_method": "Apply Kolkata week-21 Android 7.4.1 orders-per-session to Android 7.4.0 sessions; value estimated missing orders at the 7.4.0 delivered AOV.",
+  "sql": {
+    "city_week": "SELECT city.city_name, weekly.analysis_week, weekly.delivered_orders,\n       weekly.delivered_gmv_inr, weekly.sessions, weekly.mean_rain_mm\nFROM fact_city_week AS weekly\nJOIN dim_city AS city USING (city_id)\nWHERE weekly.analysis_week IN (20, 21)\nORDER BY city.city_name, weekly.analysis_week",
+    "app_sessions": "SELECT city.city_name, date_dim.analysis_week, sessions.platform,\n       sessions.app_version, SUM(sessions.sessions) AS sessions\nFROM fact_sessions AS sessions\nJOIN dim_city AS city USING (city_id)\nJOIN dim_date AS date_dim USING (date_key)\nWHERE city.city_name = 'Kolkata'\n  AND date_dim.analysis_week IN (20, 21)\nGROUP BY city.city_name, date_dim.analysis_week, sessions.platform,\n         sessions.app_version\nORDER BY date_dim.analysis_week, sessions.platform, sessions.app_version",
+    "app_delivered_orders": "SELECT city.city_name, date_dim.analysis_week, orders.platform,\n       orders.app_version, COUNT(*) AS delivered_orders,\n       SUM(orders.gmv_inr) AS gmv_inr\nFROM fact_orders AS orders\nJOIN dim_city AS city USING (city_id)\nJOIN dim_date AS date_dim USING (date_key)\nWHERE city.city_name = 'Kolkata'\n  AND date_dim.analysis_week IN (20, 21)\n  AND orders.status = 'delivered'\nGROUP BY city.city_name, date_dim.analysis_week, orders.platform,\n         orders.app_version\nORDER BY date_dim.analysis_week, orders.platform, orders.app_version"
   },
   "interpretation": "The Kolkata week-21 drop is concentrated in Android 7.4.0, whose orders-per-session rate is far below 7.4.1 in the same city and week. Applying the 7.4.1 aggregate rate to 7.4.0 sessions estimates the potential shortfall; this is a segment counterfactual, not proof of causality. Rainfall also rose sharply, and session-level data cannot separate version effects from user mix or other concurrent changes."
 }

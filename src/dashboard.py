@@ -9,8 +9,10 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 DATABASE_PATH = ROOT_DIR / "data" / "processed" / "boost.sqlite"
 
 
-@st.cache_data
-def load_city_week() -> pd.DataFrame:
+def _read_query(
+    query: str,
+    params: dict[str, str | int] | None = None,
+) -> pd.DataFrame:
     if not DATABASE_PATH.exists():
         raise FileNotFoundError(
             f"Analytics database not found: {DATABASE_PATH}. "
@@ -19,93 +21,412 @@ def load_city_week() -> pd.DataFrame:
 
     database_uri = DATABASE_PATH.as_uri() + "?mode=ro"
     with sqlite3.connect(database_uri, uri=True) as connection:
-        return pd.read_sql_query(
-            """
-            SELECT
-                city.city_name,
-                weekly.analysis_week,
-                weekly.delivered_orders,
-                weekly.delivered_gmv_inr,
-                weekly.sessions,
-                weekly.valid_clicks,
-                weekly.valid_spend_inr,
-                weekly.impressions,
-                weekly.attributed_orders,
-                weekly.attributed_gmv_inr
-            FROM fact_city_week AS weekly
-            JOIN dim_city AS city USING (city_id)
-            ORDER BY weekly.analysis_week, city.city_name
-            """,
-            connection,
+        return pd.read_sql_query(query, connection, params=params)
+
+
+@st.cache_data
+def load_city_week() -> pd.DataFrame:
+    return _read_query(
+        """
+        SELECT
+            city.city_name,
+            weekly.analysis_week,
+            weekly.delivered_orders,
+            weekly.delivered_gmv_inr,
+            weekly.sessions,
+            weekly.valid_clicks,
+            weekly.valid_spend_inr,
+            weekly.impressions,
+            weekly.attributed_orders,
+            weekly.attributed_gmv_inr
+        FROM fact_city_week AS weekly
+        JOIN dim_city AS city USING (city_id)
+        ORDER BY weekly.analysis_week, city.city_name
+        """
+    )
+
+
+@st.cache_data
+def load_restaurants() -> pd.DataFrame:
+    return _read_query(
+        """
+        WITH valid_spend AS (
+            SELECT restaurant_id, SUM(cost_inr) AS lifetime_valid_spend_inr
+            FROM fact_ad_clicks
+            WHERE valid_campaign_click = 1
+            GROUP BY restaurant_id
+        )
+        SELECT restaurant.restaurant_id, restaurant.name,
+               restaurant.city_id, city.city_name,
+               COALESCE(spend.lifetime_valid_spend_inr, 0)
+                   AS lifetime_valid_spend_inr
+        FROM dim_restaurant AS restaurant
+        JOIN dim_city AS city USING (city_id)
+        LEFT JOIN valid_spend AS spend USING (restaurant_id)
+        WHERE EXISTS (
+            SELECT 1
+            FROM dim_campaign AS campaign
+            WHERE campaign.restaurant_id = restaurant.restaurant_id
+        )
+        ORDER BY COALESCE(spend.lifetime_valid_spend_inr, 0) DESC,
+                 restaurant.name, restaurant.restaurant_id
+        """
+    )
+
+
+@st.cache_data
+def load_restaurant_orders(
+    restaurant_id: str,
+    first_week: int,
+    last_week: int,
+) -> pd.DataFrame:
+    return _read_query(
+        """
+        SELECT date_dim.analysis_week,
+               COUNT(*) AS delivered_orders,
+               SUM(orders.gmv_inr) AS delivered_gmv_inr
+        FROM fact_orders AS orders
+        JOIN dim_date AS date_dim USING (date_key)
+        WHERE orders.restaurant_id = :restaurant_id
+          AND orders.status = 'delivered'
+          AND date_dim.analysis_week BETWEEN :first_week AND :last_week
+        GROUP BY date_dim.analysis_week
+        ORDER BY date_dim.analysis_week
+        """,
+        {
+            "restaurant_id": restaurant_id,
+            "first_week": first_week,
+            "last_week": last_week,
+        },
+    )
+
+
+@st.cache_data
+def load_restaurant_campaign_weeks(
+    restaurant_id: str,
+    first_week: int,
+    last_week: int,
+) -> pd.DataFrame:
+    return _read_query(
+        """
+        WITH click_week AS (
+            SELECT clicks.campaign_id, date_dim.analysis_week,
+                   COUNT(*) AS valid_clicks,
+                   SUM(clicks.cost_inr) AS valid_spend_inr
+            FROM fact_ad_clicks AS clicks
+            JOIN dim_date AS date_dim USING (date_key)
+            WHERE clicks.restaurant_id = :restaurant_id
+              AND clicks.valid_campaign_click = 1
+              AND date_dim.analysis_week BETWEEN :first_week AND :last_week
+            GROUP BY clicks.campaign_id, date_dim.analysis_week
+        ),
+        impression_week AS (
+            SELECT impressions.campaign_id, date_dim.analysis_week,
+                   SUM(impressions.impressions) AS impressions
+            FROM fact_ad_impressions AS impressions
+            JOIN dim_campaign AS campaign USING (campaign_id)
+            JOIN dim_date AS date_dim USING (date_key)
+            WHERE campaign.restaurant_id = :restaurant_id
+              AND impressions.valid_campaign_day = 1
+              AND date_dim.analysis_week BETWEEN :first_week AND :last_week
+            GROUP BY impressions.campaign_id, date_dim.analysis_week
+        ),
+        attributed_week AS (
+            SELECT clicks.campaign_id, click_date.analysis_week,
+                   COUNT(*) AS attributed_orders,
+                   SUM(orders.gmv_inr) AS attributed_gmv_inr
+            FROM fact_attributed_orders AS attributed
+            JOIN fact_orders AS orders USING (order_id)
+            JOIN fact_ad_clicks AS clicks USING (click_id)
+            JOIN dim_date AS click_date ON click_date.date_key = clicks.date_key
+            WHERE clicks.restaurant_id = :restaurant_id
+              AND clicks.valid_campaign_click = 1
+              AND click_date.analysis_week BETWEEN :first_week AND :last_week
+            GROUP BY clicks.campaign_id, click_date.analysis_week
+        ),
+        campaign_activity AS (
+            SELECT campaign_id, analysis_week FROM click_week
+            UNION
+            SELECT campaign_id, analysis_week FROM impression_week
+            UNION
+            SELECT campaign_id, analysis_week FROM attributed_week
+        )
+        SELECT activity.analysis_week, campaign.campaign_id,
+               campaign.objective, campaign.start_date, campaign.end_date,
+               COALESCE(clicks.valid_clicks, 0) AS valid_clicks,
+               COALESCE(clicks.valid_spend_inr, 0) AS valid_spend_inr,
+               COALESCE(impressions.impressions, 0) AS impressions,
+               COALESCE(attributed.attributed_orders, 0) AS attributed_orders,
+               COALESCE(attributed.attributed_gmv_inr, 0)
+                   AS attributed_gmv_inr
+        FROM campaign_activity AS activity
+        JOIN dim_campaign AS campaign USING (campaign_id)
+        LEFT JOIN click_week AS clicks
+          ON clicks.campaign_id = activity.campaign_id
+         AND clicks.analysis_week = activity.analysis_week
+        LEFT JOIN impression_week AS impressions
+          ON impressions.campaign_id = activity.campaign_id
+         AND impressions.analysis_week = activity.analysis_week
+        LEFT JOIN attributed_week AS attributed
+          ON attributed.campaign_id = activity.campaign_id
+         AND attributed.analysis_week = activity.analysis_week
+        ORDER BY activity.analysis_week, campaign.campaign_id
+        """,
+        {
+            "restaurant_id": restaurant_id,
+            "first_week": first_week,
+            "last_week": last_week,
+        },
+    )
+
+
+def render_ads_team_dashboard(city_week: pd.DataFrame) -> None:
+    st.subheader("Ads team | Market performance")
+    city_filter, week_filter = st.columns(2)
+    cities = ["All cities"] + sorted(city_week["city_name"].unique().tolist())
+    selected_city = city_filter.selectbox("City", cities, key="ads_city")
+    week_min = int(city_week["analysis_week"].min())
+    week_max = int(city_week["analysis_week"].max())
+    selected_weeks = week_filter.slider(
+        "Analysis weeks",
+        min_value=week_min,
+        max_value=week_max,
+        value=(week_min, week_max),
+        key="ads_weeks",
+    )
+
+    filtered_city_week = city_week.loc[
+        city_week["analysis_week"].between(selected_weeks[0], selected_weeks[1])
+    ]
+    if selected_city == "All cities":
+        weekly = (
+            filtered_city_week.groupby("analysis_week", as_index=False)
+            .sum(numeric_only=True)
+            .sort_values("analysis_week")
+        )
+    else:
+        weekly = (
+            filtered_city_week.loc[filtered_city_week["city_name"] == selected_city]
+            .drop(columns="city_name")
+            .sort_values("analysis_week")
+        )
+
+    total_gmv = weekly["delivered_gmv_inr"].sum()
+    total_orders = weekly["delivered_orders"].sum()
+    total_spend = weekly["valid_spend_inr"].sum()
+    total_clicks = weekly["valid_clicks"].sum()
+    total_impressions = weekly["impressions"].sum()
+    total_attributed_orders = weekly["attributed_orders"].sum()
+    total_attributed_gmv = weekly["attributed_gmv_inr"].sum()
+
+    roas = total_attributed_gmv / total_spend if total_spend else 0
+    ctr = total_clicks / total_impressions if total_impressions else 0
+    conversion_rate = total_attributed_orders / total_clicks if total_clicks else 0
+
+    gmv_col, orders_col, spend_col, roas_col = st.columns(4)
+    gmv_col.metric("Delivered GMV", f"INR {total_gmv:,.0f}")
+    orders_col.metric("Delivered orders", f"{total_orders:,.0f}")
+    spend_col.metric("Valid ad spend", f"INR {total_spend:,.0f}")
+    roas_col.metric("Attributed ROAS", f"{roas:.2f}x")
+
+    ctr_col, conversion_col = st.columns(2)
+    ctr_col.metric("Click-through rate", f"{ctr:.2%}")
+    conversion_col.metric("Attributed order rate", f"{conversion_rate:.2%}")
+
+    gmv_chart, ads_chart = st.columns(2)
+    with gmv_chart:
+        st.subheader("Weekly delivered GMV")
+        st.line_chart(
+            weekly.set_index("analysis_week")[
+                ["delivered_gmv_inr", "attributed_gmv_inr"]
+            ]
+        )
+
+    with ads_chart:
+        st.subheader("Weekly valid ad spend")
+        st.bar_chart(weekly.set_index("analysis_week")[["valid_spend_inr"]])
+
+    st.subheader("Weekly market metrics")
+    st.dataframe(weekly, width="stretch", hide_index=True)
+
+
+def render_restaurant_dashboard() -> None:
+    st.subheader("Restaurant | Your Boost performance")
+    restaurants = load_restaurants()
+    if restaurants.empty:
+        st.info("No restaurants are available in the warehouse.")
+        return
+
+    restaurants["label"] = (
+        restaurants["name"]
+        + " ("
+        + restaurants["restaurant_id"]
+        + ") — "
+        + restaurants["city_name"]
+    )
+    labels = restaurants["label"].tolist()
+    selected_label = st.selectbox("Restaurant", labels, key="restaurant_id")
+    selected_restaurant = restaurants.loc[
+        restaurants["label"] == selected_label
+    ].iloc[0]
+    restaurant_id = str(selected_restaurant["restaurant_id"])
+
+    week_min, week_max = 1, 26
+    selected_weeks = st.slider(
+        "Analysis weeks",
+        min_value=week_min,
+        max_value=week_max,
+        value=(week_min, week_max),
+        key="restaurant_weeks",
+    )
+    first_week, last_week = selected_weeks
+    st.caption(
+        f"{selected_restaurant['name']} · {selected_restaurant['city_name']} · "
+        f"Weeks {first_week}–{last_week}"
+    )
+
+    order_weeks = load_restaurant_orders(
+        restaurant_id,
+        first_week,
+        last_week,
+    )
+    campaign_weeks = load_restaurant_campaign_weeks(
+        restaurant_id,
+        first_week,
+        last_week,
+    )
+
+    total_orders = int(order_weeks["delivered_orders"].sum())
+    total_gmv = float(order_weeks["delivered_gmv_inr"].sum())
+    average_order_value = total_gmv / total_orders if total_orders else 0
+    total_spend = float(campaign_weeks["valid_spend_inr"].sum())
+    total_clicks = int(campaign_weeks["valid_clicks"].sum())
+    total_impressions = int(campaign_weeks["impressions"].sum())
+    attributed_orders = int(campaign_weeks["attributed_orders"].sum())
+    attributed_gmv = float(campaign_weeks["attributed_gmv_inr"].sum())
+    ctr = total_clicks / total_impressions if total_impressions else 0
+    attributed_roas = attributed_gmv / total_spend if total_spend else 0
+
+    st.markdown("#### Restaurant sales")
+    sales_gmv, sales_orders, sales_aov = st.columns(3)
+    sales_gmv.metric("Delivered GMV", f"INR {total_gmv:,.0f}")
+    sales_orders.metric("Delivered orders", f"{total_orders:,}")
+    sales_aov.metric("Average order value", f"INR {average_order_value:,.2f}")
+
+    st.markdown("#### Boost campaign performance")
+    spend_col, clicks_col, impressions_col, ctr_col = st.columns(4)
+    spend_col.metric("Valid click spend", f"INR {total_spend:,.2f}")
+    clicks_col.metric("Valid clicks", f"{total_clicks:,}")
+    impressions_col.metric("Valid impressions", f"{total_impressions:,}")
+    ctr_col.metric("Click-through rate", f"{ctr:.2%}")
+
+    attributed_order_col, attributed_gmv_col, roas_col = st.columns(3)
+    attributed_order_col.metric("Attributed delivered orders", f"{attributed_orders:,}")
+    attributed_gmv_col.metric("Attributed net GMV", f"INR {attributed_gmv:,.2f}")
+    roas_col.metric("Attributed ROAS", f"{attributed_roas:.2f}x")
+    st.caption(
+        "Sales metrics use order dates. Boost clicks, spend, impressions, and "
+        "attributed orders are grouped by click week; attributed orders use the "
+        "warehouse's seven-day last-click rule. Attribution is not incremental lift."
+    )
+
+    if campaign_weeks.empty:
+        st.info("No valid Boost campaign activity for this restaurant and week range.")
+    else:
+        weekly_campaign = (
+            campaign_weeks.groupby("analysis_week", as_index=False)[
+                [
+                    "valid_spend_inr",
+                    "attributed_gmv_inr",
+                    "valid_clicks",
+                    "impressions",
+                    "attributed_orders",
+                ]
+            ]
+            .sum()
+            .sort_values("analysis_week")
+        )
+        performance_chart, orders_chart, gmv_chart = st.columns(3)
+        with performance_chart:
+            st.markdown("##### Weekly Boost spend and attributed GMV")
+            st.line_chart(
+                weekly_campaign.set_index("analysis_week")[
+                    ["valid_spend_inr", "attributed_gmv_inr"]
+                ]
+            )
+        with orders_chart:
+            st.markdown("##### Weekly delivered orders")
+            if order_weeks.empty:
+                st.info("No delivered orders in this week range.")
+            else:
+                st.line_chart(
+                    order_weeks.set_index("analysis_week")[
+                        ["delivered_orders"]
+                    ]
+                )
+        with gmv_chart:
+            st.markdown("##### Weekly delivered GMV")
+            if order_weeks.empty:
+                st.info("No delivered orders in this week range.")
+            else:
+                st.line_chart(
+                    order_weeks.set_index("analysis_week")[
+                        ["delivered_gmv_inr"]
+                    ]
+                )
+
+        campaign_summary = (
+            campaign_weeks.groupby(
+                ["campaign_id", "objective", "start_date", "end_date"],
+                as_index=False,
+            )[
+                [
+                    "valid_clicks",
+                    "valid_spend_inr",
+                    "impressions",
+                    "attributed_orders",
+                    "attributed_gmv_inr",
+                ]
+            ]
+            .sum()
+        )
+        campaign_summary["ctr_pct"] = (
+            campaign_summary["valid_clicks"]
+            / campaign_summary["impressions"].replace(0, pd.NA)
+            * 100
+        )
+        campaign_summary["attributed_roas"] = (
+            campaign_summary["attributed_gmv_inr"]
+            / campaign_summary["valid_spend_inr"].replace(0, pd.NA)
+        )
+        campaign_summary = campaign_summary.rename(
+            columns={
+                "campaign_id": "Campaign",
+                "objective": "Objective",
+                "valid_clicks": "Valid clicks",
+                "valid_spend_inr": "Spend (INR)",
+                "impressions": "Valid impressions",
+                "attributed_orders": "Attributed orders",
+                "attributed_gmv_inr": "Attributed GMV (INR)",
+                "ctr_pct": "CTR (%)",
+                "attributed_roas": "Attributed ROAS",
+            }
+        )
+        st.markdown("##### Campaign breakdown")
+        st.dataframe(
+            campaign_summary.sort_values("Spend (INR)", ascending=False),
+            width="stretch",
+            hide_index=True,
         )
 
 
 st.set_page_config(page_title="Boost Analytics", layout="wide")
 st.title("Boost | Ads performance")
+st.caption("Choose the view for your role. Attributed ROAS is not incremental ROAS.")
 
 city_week = load_city_week()
-cities = ["All cities"] + sorted(city_week["city_name"].unique().tolist())
-selected_city = st.sidebar.selectbox("City", cities)
-week_min = int(city_week["analysis_week"].min())
-week_max = int(city_week["analysis_week"].max())
-selected_weeks = st.sidebar.slider(
-    "Analysis weeks",
-    min_value=week_min,
-    max_value=week_max,
-    value=(week_min, week_max),
-)
-
-filtered_city_week = city_week.loc[
-    city_week["analysis_week"].between(selected_weeks[0], selected_weeks[1])
-]
-
-if selected_city == "All cities":
-    weekly = (
-        filtered_city_week.groupby("analysis_week", as_index=False)
-        .sum(numeric_only=True)
-        .sort_values("analysis_week")
-    )
-else:
-    weekly = (
-        filtered_city_week.loc[filtered_city_week["city_name"] == selected_city]
-        .drop(columns="city_name")
-        .sort_values("analysis_week")
-    )
-
-total_gmv = weekly["delivered_gmv_inr"].sum()
-total_orders = weekly["delivered_orders"].sum()
-total_spend = weekly["valid_spend_inr"].sum()
-total_clicks = weekly["valid_clicks"].sum()
-total_impressions = weekly["impressions"].sum()
-total_attributed_orders = weekly["attributed_orders"].sum()
-total_attributed_gmv = weekly["attributed_gmv_inr"].sum()
-
-roas = total_attributed_gmv / total_spend if total_spend else 0
-ctr = total_clicks / total_impressions if total_impressions else 0
-conversion_rate = total_attributed_orders / total_clicks if total_clicks else 0
-
-gmv_col, orders_col, spend_col, roas_col = st.columns(4)
-gmv_col.metric("Delivered GMV", f"INR {total_gmv:,.0f}")
-orders_col.metric("Delivered orders", f"{total_orders:,.0f}")
-spend_col.metric("Valid ad spend", f"INR {total_spend:,.0f}")
-roas_col.metric("Attributed ROAS", f"{roas:.2f}x")
-
-ctr_col, conversion_col = st.columns(2)
-ctr_col.metric("Click-through rate", f"{ctr:.2%}")
-conversion_col.metric("Attributed order rate", f"{conversion_rate:.2%}")
-
-gmv_chart, ads_chart = st.columns(2)
-with gmv_chart:
-    st.subheader("Weekly delivered GMV")
-    st.line_chart(
-        weekly.set_index("analysis_week")[
-            ["delivered_gmv_inr", "attributed_gmv_inr"]
-        ]
-    )
-
-with ads_chart:
-    st.subheader("Weekly valid ad spend")
-    st.bar_chart(weekly.set_index("analysis_week")[["valid_spend_inr"]])
-
-st.subheader("Weekly metrics")
-st.dataframe(weekly, width="stretch", hide_index=True)
+ads_tab, restaurant_tab = st.tabs(["Ads team dashboard", "Restaurant dashboard"])
+with ads_tab:
+    render_ads_team_dashboard(city_week)
+with restaurant_tab:
+    render_restaurant_dashboard()
