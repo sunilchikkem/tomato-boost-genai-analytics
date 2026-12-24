@@ -231,8 +231,14 @@ def _generate_sql(question: str) -> tuple[str | None, str | None]:
         )
         response.raise_for_status()
     except (httpx.RequestError, httpx.HTTPStatusError) as error:
+        provider_status = (
+            f" The provider returned HTTP {error.response.status_code}."
+            if isinstance(error, httpx.HTTPStatusError)
+            else ""
+        )
         raise ModelUnavailableError(
-            "The configured model API is unavailable. Check the base URL, model "
+            "The configured model API is unavailable."
+            f"{provider_status} Check the base URL, model "
             "name, network access, and API credentials; configure "
             "BOOST_LLM_BASE_URL, BOOST_LLM_MODEL, and BOOST_LLM_API_KEY."
         ) from error

@@ -196,6 +196,28 @@ def test_gemini_request_without_api_key_fails_before_network_call(monkeypatch) -
         answer_question("How many unique campaign restaurants are there?")
 
 
+def test_model_api_error_includes_provider_status_without_response_body(monkeypatch) -> None:
+    def unauthorized_post(*args, **kwargs):
+        return httpx.Response(
+            401,
+            json={"error": {"message": "private provider response"}},
+            request=httpx.Request("POST", args[0]),
+        )
+
+    monkeypatch.setenv(
+        "BOOST_LLM_BASE_URL",
+        "https://generativelanguage.googleapis.com/v1beta/openai/",
+    )
+    monkeypatch.setenv("BOOST_LLM_MODEL", "gemini-3.1-flash-lite")
+    monkeypatch.setenv("BOOST_LLM_API_KEY", "test-key")
+    monkeypatch.setattr(ai_analyst.httpx, "post", unauthorized_post)
+
+    with pytest.raises(ModelUnavailableError, match="HTTP 401") as error:
+        answer_question("How many campaigns are there in total?")
+
+    assert "private provider response" not in str(error.value)
+
+
 @pytest.mark.skipif(not DATABASE_PATH.is_file(), reason="prepared warehouse is not present")
 def test_model_generated_write_sql_is_rejected(monkeypatch) -> None:
     def fake_post(*args, **kwargs):
