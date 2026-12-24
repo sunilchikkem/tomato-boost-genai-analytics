@@ -7,8 +7,8 @@ services:
     healthCheckPath: /health
     envVars:
       - key: BOOST_LLM_BASE_URL
-        value: https://api.openai.com/v1
+        value: https://generativelanguage.googleapis.com/v1beta/openai/
       - key: BOOST_LLM_MODEL
-        value: gpt-4o-mini
-      - key: OPENAI_API_KEY
+        value: gemini-3.1-flash-lite
+      - key: BOOST_LLM_API_KEY
         sync: false

@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 import src.analytics.ai_analyst as ai_analyst
 import src.analytics.ensure_warehouse as warehouse_bootstrap
 from src.analytics.ai_analyst import (
+    ModelUnavailableError,
     QueryExecutionError,
     UnsafeQueryError,
     _execute_readonly,
@@ -133,6 +134,64 @@ def test_model_generated_sql_runs_locally(monkeypatch) -> None:
     assert request_details["json"]["model"] == "gpt-4o-mini"
     assert request_details["json"]["response_format"] == {"type": "json_object"}
     assert request_details["headers"]["Authorization"] == "Bearer test-key"
+
+
+@pytest.mark.skipif(not DATABASE_PATH.is_file(), reason="prepared warehouse is not present")
+def test_gemini_model_request_uses_configured_endpoint_and_key(monkeypatch) -> None:
+    request_details = {}
+
+    def fake_post(*args, **kwargs):
+        request_details.update(url=args[0], **kwargs)
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": (
+                                '{"sql":"SELECT COUNT(DISTINCT restaurant_id) '
+                                'AS restaurants FROM dim_campaign"}'
+                            )
+                        }
+                    }
+                ]
+            },
+            request=httpx.Request(
+                "POST",
+                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+            ),
+        )
+
+    monkeypatch.setenv(
+        "BOOST_LLM_BASE_URL",
+        "https://generativelanguage.googleapis.com/v1beta/openai/",
+    )
+    monkeypatch.setenv("BOOST_LLM_MODEL", "gemini-3.1-flash-lite")
+    monkeypatch.setenv("BOOST_LLM_API_KEY", "gemini-test-key")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(ai_analyst.httpx, "post", fake_post)
+
+    result = answer_question("How many unique campaign restaurants are there?")
+
+    assert result.value == 411
+    assert request_details["url"] == (
+        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    )
+    assert request_details["json"]["model"] == "gemini-3.1-flash-lite"
+    assert request_details["json"]["response_format"] == {"type": "json_object"}
+    assert request_details["headers"]["Authorization"] == "Bearer gemini-test-key"
+
+
+def test_gemini_request_without_api_key_fails_before_network_call(monkeypatch) -> None:
+    monkeypatch.setenv(
+        "BOOST_LLM_BASE_URL",
+        "https://generativelanguage.googleapis.com/v1beta/openai/",
+    )
+    monkeypatch.delenv("BOOST_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    with pytest.raises(ModelUnavailableError, match="Gemini API credentials"):
+        answer_question("How many unique campaign restaurants are there?")
 
 
 @pytest.mark.skipif(not DATABASE_PATH.is_file(), reason="prepared warehouse is not present")

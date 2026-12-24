@@ -185,6 +185,14 @@ def _generate_sql(question: str) -> tuple[str | None, str | None]:
     base_url = os.getenv("BOOST_LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
     model = os.getenv("BOOST_LLM_MODEL", "gpt-4o-mini")
     api_key = os.getenv("BOOST_LLM_API_KEY") or os.getenv("OPENAI_API_KEY")
+    if (
+        not api_key
+        and "generativelanguage.googleapis.com" in base_url.casefold()
+    ):
+        raise ModelUnavailableError(
+            "Gemini API credentials are not configured. Set BOOST_LLM_API_KEY "
+            "in the hosting platform's private secrets."
+        )
     if not api_key and base_url.casefold().startswith("https://api.openai.com/"):
         raise ModelUnavailableError(
             "OpenAI API credentials are not configured. Set OPENAI_API_KEY or "

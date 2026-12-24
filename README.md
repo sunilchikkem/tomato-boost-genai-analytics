@@ -134,18 +134,24 @@ Invoke-RestMethod -Method Post `
   -Body '{"question":"What was total GMV over the six months?"}'
 ```
 
-Curated questions work without a model. Other questions use OpenAI by default
-(`gpt-4o-mini`). For local development, set the key in the current PowerShell
-session:
+Curated questions work without a model. For other questions, this project can
+use Google's Gemini API. Google currently lists `gemini-3.1-flash-lite` as
+eligible for its free tier; access is quota-limited, and Google may use free-tier
+prompts and responses to improve its products. Review Google's current
+[Gemini API pricing and terms](https://ai.google.dev/gemini-api/docs/pricing)
+before using it with sensitive data. Create a key in
+[Google AI Studio](https://aistudio.google.com/apikey), then configure:
 
 ```powershell
-$env:OPENAI_API_KEY = "your-openai-api-key"
+$env:BOOST_LLM_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+$env:BOOST_LLM_MODEL = "gemini-3.1-flash-lite"
+$env:BOOST_LLM_API_KEY = "your-gemini-api-key"
 ```
 
-Alternatively, configure `BOOST_LLM_BASE_URL`, `BOOST_LLM_MODEL`, and
-`BOOST_LLM_API_KEY` for another OpenAI-compatible API. Only the question and
-semantic definitions are sent to the model; SQL execution and warehouse results
-stay local. Never commit API keys to the repository.
+The project also supports other OpenAI-compatible APIs by changing those
+settings. Only the question and semantic definitions are sent to the model; SQL
+execution and warehouse results stay local. Never commit API keys to the
+repository.
 
 The app automatically downloads the public source archive from the project
 dataset URL and builds the ignored SQLite warehouse on first startup. Set
@@ -160,12 +166,14 @@ CSV files. Initial startup therefore takes longer than subsequent questions.
 3. In the app's **Settings → Secrets**, add:
 
    ```toml
-   OPENAI_API_KEY = "your-openai-api-key"
-   BOOST_LLM_MODEL = "gpt-4o-mini"
+   BOOST_LLM_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+   BOOST_LLM_MODEL = "gemini-3.1-flash-lite"
+   BOOST_LLM_API_KEY = "your-gemini-api-key"
    ```
 
-   The key belongs in Streamlit's private secrets settings, not in a committed
-   file. The app reads these settings and prepares the warehouse automatically.
+   Replace the example key with your Gemini API key. Enter it only in
+   Streamlit's private secrets settings, not in a committed file. The app reads
+   these settings and prepares the warehouse automatically.
 
 ### Deploy the `/api/ask` endpoint to Render
 
@@ -173,7 +181,7 @@ Streamlit Community Cloud serves the dashboard, not the FastAPI test-hook route.
 The included `render.yaml` and `Dockerfile` define a separate Render API service:
 
 1. In Render, create a **Blueprint** from the same GitHub repository.
-2. When prompted, set the `OPENAI_API_KEY` secret in Render's environment.
+2. When prompted, set the `BOOST_LLM_API_KEY` secret in Render's environment.
 3. Wait for the initial dataset download and warehouse build to finish. Render's
    health check is `GET /health`; the required endpoint is `POST /api/ask`.
 4. Test the deployed API, replacing the host with the URL Render assigns:
@@ -189,7 +197,7 @@ The included Render service uses the free plan, which may sleep when idle and
 rebuild its ephemeral warehouse after a restart. Expect a slow first start while
 the archive is downloaded and the database is built. For production, use a
 persistent disk or managed warehouse and an always-on service plan. Streamlit
-Cloud and Render each need their own private `OPENAI_API_KEY` setting.
+Cloud and Render each need their own private `BOOST_LLM_API_KEY` setting.
 
 Run the curated evaluation locally with:
 
