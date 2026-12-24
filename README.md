@@ -156,7 +156,7 @@ CSV files. Initial startup therefore takes longer than subsequent questions.
 
 1. Push this repository to a GitHub repository accessible to Streamlit Cloud.
 2. In Streamlit Community Cloud, create an app for branch `main` and entry point
-   `src/dashboard.py`.
+   `streamlit_app.py`.
 3. In the app's **Settings → Secrets**, add:
 
    ```toml
