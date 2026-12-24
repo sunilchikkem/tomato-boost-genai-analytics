@@ -40,7 +40,7 @@ def _read_query(
 def render_ai_analyst() -> None:
     st.markdown(
         "Ask a Boost metric question. Curated project questions work without a "
-        "model; other questions use the configured local OpenAI-compatible model."
+        "model; other questions use the configured OpenAI-compatible model."
     )
     with st.form("ai_analyst_form"):
         question = st.text_area(
