@@ -3,6 +3,15 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
+
+from src.analytics.ai_analyst import (
+    AnalystError,
+    AnalystResult,
+    answer_question,
+    configure_from_secrets,
+)
+from src.analytics.ensure_warehouse import ensure_warehouse
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -22,6 +31,67 @@ def _read_query(
     database_uri = DATABASE_PATH.as_uri() + "?mode=ro"
     with sqlite3.connect(database_uri, uri=True) as connection:
         return pd.read_sql_query(query, connection, params=params)
+
+
+def render_ai_analyst() -> None:
+    st.markdown(
+        "Ask a Boost metric question. Curated project questions work without a "
+        "model; other questions use the configured local OpenAI-compatible model."
+    )
+    with st.form("ai_analyst_form"):
+        question = st.text_area(
+            "Question",
+            placeholder="For example: What was total GMV over the six months?",
+            max_chars=1000,
+        )
+        submitted = st.form_submit_button("Ask")
+
+    if submitted:
+        try:
+            st.session_state["ai_analyst_result"] = answer_question(question)
+        except (AnalystError, FileNotFoundError, ValueError) as error:
+            st.error(str(error))
+            st.session_state.pop("ai_analyst_result", None)
+
+    result: AnalystResult | None = st.session_state.get("ai_analyst_result")
+    if result is None:
+        return
+
+    st.markdown("#### Answer")
+    st.write(result.answer)
+    if result.value is not None:
+        st.metric("Headline value", result.value)
+    if not result.sql:
+        return
+
+    st.markdown("#### SQL")
+    st.code(result.sql, language="sql")
+    results = pd.DataFrame(result.rows, columns=result.columns)
+    if results.empty:
+        st.info("The read-only query returned no rows.")
+        return
+
+    st.markdown("#### Query result and chart")
+    st.dataframe(results, width="stretch", hide_index=True)
+    numeric_columns = [
+        column
+        for column in results.columns
+        if pd.api.types.is_numeric_dtype(results[column])
+    ]
+    if not numeric_columns:
+        st.info("This result has no numeric measure to chart.")
+        return
+    if len(results) > 1 and len(results.columns) > 1:
+        category = results.columns[0]
+        chart_data = results.set_index(category)[numeric_columns]
+        if "week" in category.casefold() or "date" in category.casefold():
+            st.line_chart(chart_data)
+        else:
+            st.bar_chart(chart_data)
+    else:
+        chart_data = results.loc[0, numeric_columns].to_frame("Value")
+        chart_data.index.name = "Metric"
+        st.bar_chart(chart_data)
 
 
 @st.cache_data
@@ -421,12 +491,23 @@ def render_restaurant_dashboard() -> None:
 
 
 st.set_page_config(page_title="Boost Analytics", layout="wide")
+try:
+    configure_from_secrets(dict(st.secrets))
+except StreamlitSecretNotFoundError:
+    pass
 st.title("Boost | Ads performance")
-st.caption("Choose the view for your role. Attributed ROAS is not incremental ROAS.")
+st.caption("Attributed ROAS is not incremental ROAS.")
+
+with st.spinner("Preparing the analytics warehouse on first start..."):
+    ensure_warehouse(DATABASE_PATH)
 
 city_week = load_city_week()
-ads_tab, restaurant_tab = st.tabs(["Ads team dashboard", "Restaurant dashboard"])
+ads_tab, restaurant_tab, analyst_tab = st.tabs(
+    ["Ads team dashboard", "Restaurant dashboard", "AI analyst"]
+)
 with ads_tab:
     render_ads_team_dashboard(city_week)
 with restaurant_tab:
     render_restaurant_dashboard()
+with analyst_tab:
+    render_ai_analyst()

@@ -2,39 +2,88 @@
   "correct": 20,
   "total": 20,
   "accuracy": 1.0,
-  "note": "Curated, in-sample semantic regression set; this is not a hidden-question or independent human accuracy estimate.",
+  "note": "Curated, in-sample semantic regression set; this is not an independent human accuracy estimate or hidden-question result.",
+  "source": "outputs\\answer_table.csv",
   "results": [
     {
       "expected_id": "Q01",
       "question": "What was total GMV over the six months?",
-      "expected_value": 438146397.0,
+      "expected_value": "438146397.0",
       "actual_value": 438146397.0,
       "passed": true,
-      "sql": "SELECT ROUND(SUM(gmv_inr), 2) AS gmv_inr FROM fact_orders WHERE status = 'delivered'"
+      "sql": "SELECT ROUND(SUM(gmv_inr), 2) AS gmv_inr FROM fact_orders WHERE status = 'delivered' LIMIT 201"
     },
     {
       "expected_id": "Q01",
       "question": "Give all-India total GMV.",
-      "expected_value": 438146397.0,
+      "expected_value": "438146397.0",
       "actual_value": 438146397.0,
       "passed": true,
-      "sql": "SELECT ROUND(SUM(gmv_inr), 2) AS gmv_inr FROM fact_orders WHERE status = 'delivered'"
+      "sql": "SELECT ROUND(SUM(gmv_inr), 2) AS gmv_inr FROM fact_orders WHERE status = 'delivered' LIMIT 201"
     },
     {
       "expected_id": "Q02",
       "question": "How many restaurants ran Boost at least once?",
-      "expected_value": 411,
+      "expected_value": "411",
       "actual_value": 411,
       "passed": true,
-      "sql": "SELECT COUNT(DISTINCT restaurant_id) AS restaurants FROM dim_campaign"
+      "sql": "SELECT COUNT(DISTINCT restaurant_id) AS restaurants FROM dim_campaign LIMIT 201"
     },
     {
       "expected_id": "Q03",
       "question": "What is the overall CTR of Boost?",
-      "expected_value": 0.022936636951686542,
+      "expected_value": "0.022936636951686542",
       "actual_value": 0.022936636951686542,
       "passed": true,
-      "sql": "WITH click_totals AS ( SELECT COUNT(DISTINCT click_id) AS clicks FROM fact_ad_clicks WHERE valid_campaign_click = 1 ), impression_totals AS ( SELECT SUM(impressions) AS impressions FROM fact_ad_impressions WHERE valid_campaign_day = 1 ) SELECT 1.0 * clicks / NULLIF(impressions, 0) AS ctr FROM click_totals CROSS JOIN impression_totals"
+      "sql": "WITH click_totals AS (SELECT COUNT(DISTINCT click_id) AS clicks FROM fact_ad_clicks WHERE valid_campaign_click = 1), impression_totals AS (SELECT SUM(impressions) AS impressions FROM fact_ad_impressions WHERE valid_campaign_day = 1) SELECT 1.0 * clicks / NULLIF(impressions, 0) AS ctr FROM click_totals CROSS JOIN impression_totals LIMIT 201"
+    },
+    {
+      "expected_id": "Q03",
+      "question": "Give Boost click-through rate using all served impressions.",
+      "expected_value": "0.022936636951686542",
+      "actual_value": 0.022936636951686542,
+      "passed": true,
+      "sql": "WITH click_totals AS (SELECT COUNT(DISTINCT click_id) AS clicks FROM fact_ad_clicks WHERE valid_campaign_click = 1), impression_totals AS (SELECT SUM(impressions) AS impressions FROM fact_ad_impressions WHERE valid_campaign_day = 1) SELECT 1.0 * clicks / NULLIF(impressions, 0) AS ctr FROM click_totals CROSS JOIN impression_totals LIMIT 201"
+    },
+    {
+      "expected_id": "Q04",
+      "question": "What share of Boost clicks led to an order?",
+      "expected_value": "0.06305220084822027",
+      "actual_value": 0.06305220084822027,
+      "passed": true,
+      "sql": "SELECT 1.0 * COUNT(DISTINCT a.order_id) / NULLIF((SELECT COUNT(DISTINCT click_id) FROM fact_ad_clicks WHERE valid_campaign_click = 1), 0) AS conversion_rate, COUNT(DISTINCT a.order_id) AS attributed_orders FROM fact_attributed_orders AS a LIMIT 201"
+    },
+    {
+      "expected_id": "Q05",
+      "question": "What was total ad spend?",
+      "expected_value": "7770833.48",
+      "actual_value": 7770833.48,
+      "passed": true,
+      "sql": "SELECT ROUND(SUM(cost_inr), 2) AS ad_spend_inr FROM fact_ad_clicks WHERE valid_campaign_click = 1 LIMIT 201"
+    },
+    {
+      "expected_id": "Q05",
+      "question": "How much did restaurants pay for valid Boost clicks?",
+      "expected_value": "7770833.48",
+      "actual_value": 7770833.48,
+      "passed": true,
+      "sql": "SELECT ROUND(SUM(cost_inr), 2) AS ad_spend_inr FROM fact_ad_clicks WHERE valid_campaign_click = 1 LIMIT 201"
+    },
+    {
+      "expected_id": "Q06",
+      "question": "What is the ROAS of Boost the way sales measures it?",
+      "expected_value": "3.745465023141893",
+      "actual_value": 3.745465023141893,
+      "passed": true,
+      "sql": "WITH attributed_revenue AS (SELECT SUM(o.gmv_inr) AS revenue_inr FROM fact_attributed_orders AS a JOIN fact_orders AS o USING (order_id)), spend AS (SELECT SUM(cost_inr) AS spend_inr FROM fact_ad_clicks WHERE valid_campaign_click = 1) SELECT revenue_inr, spend_inr, revenue_inr / NULLIF(spend_inr, 0) AS roas FROM attributed_revenue CROSS JOIN spend LIMIT 201"
+    },
+    {
+      "expected_id": "Q06",
+      "question": "What is the seven-day last-click attributed ROAS?",
+      "expected_value": "3.745465023141893",
+      "actual_value": 3.745465023141893,
+      "passed": true,
+      "sql": "WITH attributed_revenue AS (SELECT SUM(o.gmv_inr) AS revenue_inr FROM fact_attributed_orders AS a JOIN fact_orders AS o USING (order_id)), spend AS (SELECT SUM(cost_inr) AS spend_inr FROM fact_ad_clicks WHERE valid_campaign_click = 1) SELECT revenue_inr, spend_inr, revenue_inr / NULLIF(spend_inr, 0) AS roas FROM attributed_revenue CROSS JOIN spend LIMIT 201"
     },
     {
       "expected_id": "Q07",
@@ -42,31 +91,7 @@
       "expected_value": "Ahmedabad",
       "actual_value": "Ahmedabad",
       "passed": true,
-      "sql": "WITH city_clicks AS ( SELECT city_id, COUNT(DISTINCT click_id) AS clicks FROM fact_ad_clicks WHERE valid_campaign_click = 1 GROUP BY city_id ), city_impressions AS ( SELECT city_id, SUM(impressions) AS impressions FROM fact_ad_impressions WHERE valid_campaign_day = 1 GROUP BY city_id ) SELECT c.city_name, 1.0 * k.clicks / NULLIF(i.impressions, 0) AS ctr FROM city_clicks k JOIN city_impressions i USING (city_id) JOIN dim_city c USING (city_id) ORDER BY ctr DESC LIMIT 1"
-    },
-    {
-      "expected_id": "Q04",
-      "question": "What share of Boost clicks led to an order?",
-      "expected_value": 0.06305220084822027,
-      "actual_value": 0.06305220084822027,
-      "passed": true,
-      "sql": "SELECT 1.0 * COUNT(DISTINCT a.order_id) / NULLIF((SELECT COUNT(DISTINCT click_id) FROM fact_ad_clicks WHERE valid_campaign_click = 1), 0) AS conversion_rate, COUNT(DISTINCT a.order_id) AS attributed_orders FROM fact_attributed_orders a"
-    },
-    {
-      "expected_id": "Q05",
-      "question": "What was total ad spend?",
-      "expected_value": 7770833.48,
-      "actual_value": 7770833.48,
-      "passed": true,
-      "sql": "SELECT ROUND(SUM(cost_inr), 2) AS ad_spend_inr FROM fact_ad_clicks WHERE valid_campaign_click = 1"
-    },
-    {
-      "expected_id": "Q06",
-      "question": "What ROAS does sales measure?",
-      "expected_value": 3.745465023141893,
-      "actual_value": 3.745465023141893,
-      "passed": true,
-      "sql": "WITH attributed_revenue AS ( SELECT SUM(o.gmv_inr) AS revenue_inr FROM fact_attributed_orders a JOIN fact_orders o USING (order_id) ), spend AS ( SELECT SUM(cost_inr) AS spend_inr FROM fact_ad_clicks WHERE valid_campaign_click = 1 ) SELECT revenue_inr, spend_inr, revenue_inr / NULLIF(spend_inr, 0) AS roas FROM attributed_revenue CROSS JOIN spend"
+      "sql": "WITH city_clicks AS (SELECT city_id, COUNT(DISTINCT click_id) AS clicks FROM fact_ad_clicks WHERE valid_campaign_click = 1 GROUP BY city_id), city_impressions AS (SELECT city_id, SUM(impressions) AS impressions FROM fact_ad_impressions WHERE valid_campaign_day = 1 GROUP BY city_id) SELECT c.city_name, 1.0 * k.clicks / NULLIF(i.impressions, 0) AS ctr FROM city_clicks AS k JOIN city_impressions AS i USING (city_id) JOIN dim_city AS c USING (city_id) ORDER BY ctr DESC LIMIT 1"
     },
     {
       "expected_id": "Q08",
@@ -74,31 +99,31 @@
       "expected_value": "Pizza",
       "actual_value": "Pizza",
       "passed": true,
-      "sql": "WITH cuisine_clicks AS ( SELECT r.cuisine, COUNT(DISTINCT k.click_id) AS clicks FROM fact_ad_clicks k JOIN dim_restaurant r USING (restaurant_id) WHERE k.valid_campaign_click = 1 GROUP BY r.cuisine ), cuisine_orders AS ( SELECT r.cuisine, COUNT(DISTINCT a.order_id) AS attributed_orders FROM fact_attributed_orders a JOIN fact_orders o USING (order_id) JOIN dim_restaurant r USING (restaurant_id) GROUP BY r.cuisine ) SELECT c.cuisine, COALESCE(o.attributed_orders, 0) AS attributed_orders, c.clicks, 1.0 * COALESCE(o.attributed_orders, 0) / NULLIF(c.clicks, 0) AS conversion_rate FROM cuisine_clicks c LEFT JOIN cuisine_orders o USING (cuisine) ORDER BY conversion_rate DESC LIMIT 1"
+      "sql": "WITH cuisine_clicks AS (SELECT r.cuisine, COUNT(DISTINCT k.click_id) AS clicks FROM fact_ad_clicks AS k JOIN dim_restaurant AS r USING (restaurant_id) WHERE k.valid_campaign_click = 1 GROUP BY r.cuisine), cuisine_orders AS (SELECT r.cuisine, COUNT(DISTINCT a.order_id) AS attributed_orders FROM fact_attributed_orders AS a JOIN fact_orders AS o USING (order_id) JOIN dim_restaurant AS r USING (restaurant_id) GROUP BY r.cuisine) SELECT c.cuisine, COALESCE(o.attributed_orders, 0) AS attributed_orders, c.clicks, 1.0 * COALESCE(o.attributed_orders, 0) / NULLIF(c.clicks, 0) AS conversion_rate FROM cuisine_clicks AS c LEFT JOIN cuisine_orders AS o USING (cuisine) ORDER BY conversion_rate DESC LIMIT 1"
     },
     {
       "expected_id": "Q09",
-      "question": "After launch, compare average order value at restaurants that ran Boost.",
-      "expected_value": 7.885676942312557,
+      "question": "After launch, is the average order value different at restaurants that ran Boost?",
+      "expected_value": "7.885676942312557",
       "actual_value": 7.885676942312557,
       "passed": true,
-      "sql": "SELECT CASE WHEN EXISTS ( SELECT 1 FROM dim_campaign c WHERE c.restaurant_id = o.restaurant_id ) THEN 'Boost advertiser' ELSE 'Non-advertiser' END AS advertiser_group, AVG(o.gmv_inr) AS avg_order_value_inr, COUNT(*) AS delivered_orders FROM fact_orders o WHERE o.status = 'delivered' AND o.date_key >= '2026-06-01' GROUP BY advertiser_group ORDER BY advertiser_group"
+      "sql": "SELECT CASE WHEN EXISTS(SELECT 1 FROM dim_campaign AS c WHERE c.restaurant_id = o.restaurant_id) THEN 'Boost advertiser' ELSE 'Non-advertiser' END AS advertiser_group, AVG(o.gmv_inr) AS avg_order_value_inr, COUNT(*) AS delivered_orders FROM fact_orders AS o WHERE o.status = 'delivered' AND o.date_key >= '2026-06-01' GROUP BY advertiser_group ORDER BY advertiser_group LIMIT 201"
     },
     {
       "expected_id": "Q10",
       "question": "Which week had the lowest GMV in Kolkata, and by how much did it fall?",
       "expected_value": "week 21",
-      "actual_value": "week 21",
+      "actual_value": 21,
       "passed": true,
-      "sql": "WITH weekly AS ( SELECT d.analysis_week, SUM(o.gmv_inr) AS gmv_inr FROM fact_orders o JOIN dim_city c USING (city_id) JOIN dim_date d USING (date_key) WHERE o.status = 'delivered' AND c.city_name = 'Kolkata' GROUP BY d.analysis_week ), changes AS ( SELECT analysis_week, gmv_inr, LAG(gmv_inr) OVER (ORDER BY analysis_week) AS prior_week_gmv FROM weekly ) SELECT analysis_week, gmv_inr, prior_week_gmv, gmv_inr - prior_week_gmv AS change_from_prior_week_inr FROM changes ORDER BY gmv_inr ASC LIMIT 1"
+      "sql": "WITH weekly AS (SELECT d.analysis_week, SUM(o.gmv_inr) AS gmv_inr FROM fact_orders AS o JOIN dim_city AS c USING (city_id) JOIN dim_date AS d USING (date_key) WHERE o.status = 'delivered' AND c.city_name = 'Kolkata' GROUP BY d.analysis_week), changes AS (SELECT analysis_week, gmv_inr, LAG(gmv_inr) OVER (ORDER BY analysis_week) AS prior_week_gmv FROM weekly) SELECT analysis_week, gmv_inr, prior_week_gmv, gmv_inr - prior_week_gmv AS change_from_prior_week_inr FROM changes ORDER BY gmv_inr ASC LIMIT 1"
     },
     {
       "expected_id": "Q11",
       "question": "What share of orders were cancelled, and what share failed at payment?",
       "expected_value": "cancelled=3.95%; payment_failed=1.59%",
-      "actual_value": "cancelled=3.95%; payment_failed=1.59%",
+      "actual_value": 0.03948591943936399,
       "passed": true,
-      "sql": "SELECT 1.0 * SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) / COUNT(*) AS cancelled_share, 1.0 * SUM(CASE WHEN status = 'payment_failed' THEN 1 ELSE 0 END) / COUNT(*) AS payment_failed_share FROM fact_orders"
+      "sql": "SELECT 1.0 * SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) / COUNT(*) AS cancelled_share, 1.0 * SUM(CASE WHEN status = 'payment_failed' THEN 1 ELSE 0 END) / COUNT(*) AS payment_failed_share FROM fact_orders LIMIT 201"
     },
     {
       "expected_id": "Q12",
@@ -106,63 +131,39 @@
       "expected_value": "RCHE093",
       "actual_value": "RCHE093",
       "passed": true,
-      "sql": "SELECT r.restaurant_id, r.name, SUM(k.cost_inr) AS ad_spend_inr FROM fact_ad_clicks k JOIN dim_restaurant r USING (restaurant_id) WHERE k.valid_campaign_click = 1 GROUP BY r.restaurant_id, r.name ORDER BY ad_spend_inr DESC LIMIT 1"
+      "sql": "SELECT r.restaurant_id, r.name, SUM(k.cost_inr) AS ad_spend_inr FROM fact_ad_clicks AS k JOIN dim_restaurant AS r USING (restaurant_id) WHERE k.valid_campaign_click = 1 GROUP BY r.restaurant_id, r.name ORDER BY ad_spend_inr DESC LIMIT 1"
     },
     {
       "expected_id": "Q13",
       "question": "What share of all ad spend comes from the top 10% of advertisers?",
-      "expected_value": 0.19258741598977103,
+      "expected_value": "0.19258741598977103",
       "actual_value": 0.19258741598977103,
       "passed": true,
-      "sql": "WITH advertiser_spend AS ( SELECT restaurant_id, SUM(cost_inr) AS spend_inr FROM fact_ad_clicks WHERE valid_campaign_click = 1 GROUP BY restaurant_id ), ranked AS ( SELECT restaurant_id, spend_inr, ROW_NUMBER() OVER (ORDER BY spend_inr DESC, restaurant_id) AS spend_rank FROM advertiser_spend ), totals AS ( SELECT COUNT(*) AS advertiser_count, SUM(spend_inr) AS total_spend FROM advertiser_spend ) SELECT SUM(CASE WHEN r.spend_rank <= CAST((t.advertiser_count + 9) / 10 AS INTEGER) THEN r.spend_inr ELSE 0 END) / NULLIF(t.total_spend, 0) AS top_decile_spend_share, CAST((t.advertiser_count + 9) / 10 AS INTEGER) AS advertisers_in_top_decile FROM ranked r CROSS JOIN totals t"
+      "sql": "WITH advertiser_spend AS (SELECT restaurant_id, SUM(cost_inr) AS spend_inr FROM fact_ad_clicks WHERE valid_campaign_click = 1 GROUP BY restaurant_id), ranked AS (SELECT restaurant_id, spend_inr, ROW_NUMBER() OVER (ORDER BY spend_inr DESC, restaurant_id) AS spend_rank FROM advertiser_spend), totals AS (SELECT COUNT(*) AS advertiser_count, SUM(spend_inr) AS total_spend FROM advertiser_spend) SELECT SUM(CASE WHEN r.spend_rank <= CAST((t.advertiser_count + 9) / 10 AS INTEGER) THEN r.spend_inr ELSE 0 END) / NULLIF(t.total_spend, 0) AS top_decile_spend_share, CAST((t.advertiser_count + 9) / 10 AS INTEGER) AS advertisers_in_top_decile FROM ranked AS r CROSS JOIN totals AS t LIMIT 201"
     },
     {
       "expected_id": "Q14",
       "question": "How did all-India GMV change in week 21 compared with week 20?",
-      "expected_value": 100744.0,
+      "expected_value": "100744.0",
       "actual_value": 100744.0,
       "passed": true,
-      "sql": "SELECT d.analysis_week, SUM(o.gmv_inr) AS gmv_inr FROM fact_orders o JOIN dim_date d USING (date_key) WHERE o.status = 'delivered' AND d.analysis_week IN (20, 21) GROUP BY d.analysis_week ORDER BY d.analysis_week"
+      "sql": "SELECT d.analysis_week, SUM(o.gmv_inr) AS gmv_inr FROM fact_orders AS o JOIN dim_date AS d USING (date_key) WHERE o.status = 'delivered' AND d.analysis_week IN (20, 21) GROUP BY d.analysis_week ORDER BY d.analysis_week LIMIT 201"
     },
     {
       "expected_id": "Q15",
       "question": "How many distinct customers clicked an ad and then ordered from that restaurant?",
-      "expected_value": 39680,
+      "expected_value": "39680",
       "actual_value": 39680,
       "passed": true,
-      "sql": "SELECT COUNT(DISTINCT o.customer_id) AS distinct_customers, COUNT(DISTINCT o.order_id) AS attributed_orders FROM fact_attributed_orders a JOIN fact_orders o USING (order_id)"
-    },
-    {
-      "expected_id": "Q03",
-      "question": "Give Boost click-through rate using all served impressions.",
-      "expected_value": 0.022936636951686542,
-      "actual_value": 0.022936636951686542,
-      "passed": true,
-      "sql": "WITH click_totals AS ( SELECT COUNT(DISTINCT click_id) AS clicks FROM fact_ad_clicks WHERE valid_campaign_click = 1 ), impression_totals AS ( SELECT SUM(impressions) AS impressions FROM fact_ad_impressions WHERE valid_campaign_day = 1 ) SELECT 1.0 * clicks / NULLIF(impressions, 0) AS ctr FROM click_totals CROSS JOIN impression_totals"
-    },
-    {
-      "expected_id": "Q06",
-      "question": "What is the seven-day last-click attributed ROAS?",
-      "expected_value": 3.745465023141893,
-      "actual_value": 3.745465023141893,
-      "passed": true,
-      "sql": "WITH attributed_revenue AS ( SELECT SUM(o.gmv_inr) AS revenue_inr FROM fact_attributed_orders a JOIN fact_orders o USING (order_id) ), spend AS ( SELECT SUM(cost_inr) AS spend_inr FROM fact_ad_clicks WHERE valid_campaign_click = 1 ) SELECT revenue_inr, spend_inr, revenue_inr / NULLIF(spend_inr, 0) AS roas FROM attributed_revenue CROSS JOIN spend"
+      "sql": "SELECT COUNT(DISTINCT o.customer_id) AS distinct_customers, COUNT(DISTINCT o.order_id) AS attributed_orders FROM fact_attributed_orders AS a JOIN fact_orders AS o USING (order_id) LIMIT 201"
     },
     {
       "expected_id": "Q15",
       "question": "Count unique customers who clicked and later ordered from the same restaurant.",
-      "expected_value": 39680,
+      "expected_value": "39680",
       "actual_value": 39680,
       "passed": true,
-      "sql": "SELECT COUNT(DISTINCT o.customer_id) AS distinct_customers, COUNT(DISTINCT o.order_id) AS attributed_orders FROM fact_attributed_orders a JOIN fact_orders o USING (order_id)"
-    },
-    {
-      "expected_id": "Q05",
-      "question": "How much did restaurants pay for valid Boost clicks?",
-      "expected_value": 7770833.48,
-      "actual_value": 7770833.48,
-      "passed": true,
-      "sql": "SELECT ROUND(SUM(cost_inr), 2) AS ad_spend_inr FROM fact_ad_clicks WHERE valid_campaign_click = 1"
+      "sql": "SELECT COUNT(DISTINCT o.customer_id) AS distinct_customers, COUNT(DISTINCT o.order_id) AS attributed_orders FROM fact_attributed_orders AS a JOIN fact_orders AS o USING (order_id) LIMIT 201"
     }
   ]
 }

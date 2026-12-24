@@ -108,5 +108,94 @@ its confidence interval includes zero; use controlled holdouts before changing
 pricing based on causal-return claims. The Kolkata Android-version finding is a
 diagnostic lead, not proof of cause.
 
-This workspace serves the dashboard locally. Public hosting and a public GitHub
-repository are not configured here.
+The dashboard and API can be hosted separately using the deployment steps below.
+
+## AI analyst and API
+
+The dashboard's **AI analyst** tab and the API use the same semantic contract at
+`config\semantic_layer.yaml`. The API preserves the required
+`POST /api/ask` response shape (`answer`, `value`, and `sql`); `value` may be a
+number, label, or `null` when the analyst asks a clarification. SQL is limited to
+one read-only `SELECT`, semantic-layer tables, and at most 200 returned rows.
+SQLite is opened in read-only mode with a second authorizer that denies writes.
+
+Start the API in a separate terminal:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn src.api:app --host 127.0.0.1 --port 8000
+```
+
+Example request:
+
+```powershell
+Invoke-RestMethod -Method Post `
+  -Uri http://127.0.0.1:8000/api/ask `
+  -ContentType "application/json" `
+  -Body '{"question":"What was total GMV over the six months?"}'
+```
+
+Curated questions work without a model. Other questions use OpenAI by default
+(`gpt-4o-mini`). For local development, set the key in the current PowerShell
+session:
+
+```powershell
+$env:OPENAI_API_KEY = "your-openai-api-key"
+```
+
+Alternatively, configure `BOOST_LLM_BASE_URL`, `BOOST_LLM_MODEL`, and
+`BOOST_LLM_API_KEY` for another OpenAI-compatible API. Only the question and
+semantic definitions are sent to the model; SQL execution and warehouse results
+stay local. Never commit API keys to the repository.
+
+The app automatically downloads the public source archive from the project
+dataset URL and builds the ignored SQLite warehouse on first startup. Set
+`BOOST_DATASET_URL` only when using a different archive containing the required
+CSV files. Initial startup therefore takes longer than subsequent questions.
+
+### Deploy the dashboard to Streamlit Community Cloud
+
+1. Push this repository to a GitHub repository accessible to Streamlit Cloud.
+2. In Streamlit Community Cloud, create an app for branch `main` and entry point
+   `src/dashboard.py`.
+3. In the app's **Settings → Secrets**, add:
+
+   ```toml
+   OPENAI_API_KEY = "your-openai-api-key"
+   BOOST_LLM_MODEL = "gpt-4o-mini"
+   ```
+
+   The key belongs in Streamlit's private secrets settings, not in a committed
+   file. The app reads these settings and prepares the warehouse automatically.
+
+### Deploy the `/api/ask` endpoint to Render
+
+Streamlit Community Cloud serves the dashboard, not the FastAPI test-hook route.
+The included `render.yaml` and `Dockerfile` define a separate Render API service:
+
+1. In Render, create a **Blueprint** from the same GitHub repository.
+2. When prompted, set the `OPENAI_API_KEY` secret in Render's environment.
+3. Wait for the initial dataset download and warehouse build to finish. Render's
+   health check is `GET /health`; the required endpoint is `POST /api/ask`.
+4. Test the deployed API, replacing the host with the URL Render assigns:
+
+   ```powershell
+   Invoke-RestMethod -Method Post `
+     -Uri https://YOUR-RENDER-SERVICE.onrender.com/api/ask `
+     -ContentType "application/json" `
+     -Body '{"question":"What was total GMV over the six months?"}'
+   ```
+
+The included Render service uses the free plan, which may sleep when idle and
+rebuild its ephemeral warehouse after a restart. Expect a slow first start while
+the archive is downloaded and the database is built. For production, use a
+persistent disk or managed warehouse and an always-on service plan. Streamlit
+Cloud and Render each need their own private `OPENAI_API_KEY` setting.
+
+Run the curated evaluation locally with:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.analytics.evaluate_ai_analyst
+```
+
+The 20-question report is a curated, in-sample semantic regression set, not an
+independent human accuracy estimate or a measure of hidden-question performance.

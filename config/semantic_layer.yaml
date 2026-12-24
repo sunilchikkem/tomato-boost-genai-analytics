@@ -1,0 +1,147 @@
+version: 1
+description: >
+  Semantic contract for read-only Boost analytics. Ratios are fractions unless
+  explicitly formatted as percentages or multiples.
+
+tables:
+  dim_analysis_week:
+    description: One row per Monday-Sunday analysis week.
+    columns: [analysis_week, week_start, week_end]
+  dim_city:
+    description: One row per canonical city.
+    columns: [city_id, city_name]
+  dim_date:
+    description: One row per calendar date; analysis_week is distinct from ISO week.
+    columns: [date_key, analysis_week, iso_week]
+  dim_restaurant:
+    description: One row per restaurant.
+    columns: [restaurant_id, name, city_id, cuisine, rating, avg_item_price, onboarded_at]
+  dim_campaign:
+    description: One row per Boost campaign.
+    columns: [campaign_id, restaurant_id, city_id, start_date, end_date, cpc_bid_inr, daily_budget_inr, objective]
+  fact_orders:
+    description: One row per canonical order attempt.
+    columns: [order_id, restaurant_id, city_id, date_key, customer_id, order_ts, platform, app_version, payment_method, status, items_value_inr, delivery_fee_inr, discount_inr, gmv_inr]
+  fact_ad_clicks:
+    description: One row per Boost click; valid_campaign_click marks clicks inside campaign dates.
+    columns: [click_id, restaurant_id, campaign_id, city_id, date_key, customer_id, click_ts, cost_inr, platform, valid_campaign_click]
+  fact_ad_impressions:
+    description: One campaign-day row; valid_campaign_day marks dates inside campaign dates.
+    columns: [campaign_id, city_id, date_key, impressions, viewable_impressions, valid_campaign_day]
+  fact_attributed_orders:
+    description: One eligible last-click attribution per delivered order, within seven days.
+    columns: [order_id, click_id]
+  fact_calendar:
+    description: One city-date row with rainfall and festival indicators.
+    columns: [city_id, date_key, rain_mm, is_festival, festival_name]
+  fact_sessions:
+    description: One city-date-platform-app-version aggregate.
+    columns: [city_id, date_key, platform, app_version, sessions]
+  fact_city_week:
+    description: One city-analysis-week aggregate for dashboard reporting.
+    columns: [city_id, analysis_week, delivered_orders, delivered_gmv_inr, sessions, valid_clicks, valid_spend_inr, impressions, viewable_impressions, attributed_orders, attributed_gmv_inr, mean_rain_mm, festival_days]
+  v_orders:
+    description: Order fact enriched with city, date, and restaurant descriptors.
+    columns: [order_id, restaurant_id, city_id, date_key, customer_id, order_ts, platform, app_version, payment_method, status, items_value_inr, delivery_fee_inr, discount_inr, gmv_inr, city_name, analysis_week, iso_week, restaurant_name, cuisine]
+  v_clicks:
+    description: Click fact enriched with city, date, and restaurant descriptors.
+    columns: [click_id, restaurant_id, campaign_id, city_id, date_key, customer_id, click_ts, cost_inr, platform, valid_campaign_click, city_name, analysis_week, iso_week, restaurant_name, cuisine]
+
+joins:
+  - [fact_orders.restaurant_id, dim_restaurant.restaurant_id]
+  - [fact_orders.city_id, dim_city.city_id]
+  - [fact_orders.date_key, dim_date.date_key]
+  - [fact_ad_clicks.restaurant_id, dim_restaurant.restaurant_id]
+  - [fact_ad_clicks.city_id, dim_city.city_id]
+  - [fact_ad_clicks.date_key, dim_date.date_key]
+  - [fact_ad_clicks.campaign_id, dim_campaign.campaign_id]
+  - [fact_attributed_orders.order_id, fact_orders.order_id]
+  - [fact_attributed_orders.click_id, fact_ad_clicks.click_id]
+
+metrics:
+  delivered_gmv:
+    definition: Sum of net GMV for delivered orders only.
+    expression: SUM(fact_orders.gmv_inr) WHERE fact_orders.status = 'delivered'
+    unit: INR
+  ad_spend:
+    definition: Sum of click cost for valid campaign clicks.
+    expression: SUM(fact_ad_clicks.cost_inr) WHERE fact_ad_clicks.valid_campaign_click = 1
+    unit: INR
+  ctr:
+    definition: Distinct valid campaign clicks divided by served impressions on valid campaign days.
+    expression: distinct valid clicks / valid served impressions
+    unit: fraction
+  conversion_rate:
+    definition: Distinct eligible attributed delivered orders divided by distinct valid campaign clicks.
+    expression: distinct fact_attributed_orders.order_id / distinct valid fact_ad_clicks.click_id
+    unit: fraction
+  attributed_roas:
+    definition: Net GMV from eligible seven-day last-click attributed delivered orders divided by valid click spend.
+    expression: attributed delivered GMV / valid click spend
+    unit: multiple
+    caveat: Attribution is not a causal estimate of incremental return.
+  incremental_roas:
+    definition: Difference-in-differences estimate of incremental delivered GMV divided by treated-period valid click spend.
+    expression: incremental delivered GMV / treated-period valid click spend
+    unit: multiple
+    caveat: Use the reproducible rollout analysis and confidence interval; do not infer it from attributed orders.
+  order_value:
+    definition: Average net GMV per delivered order.
+    expression: AVG(fact_orders.gmv_inr) WHERE fact_orders.status = 'delivered'
+    unit: INR per delivered order
+
+question_examples:
+  - {question: "What was total GMV over the six months?", answer_id: Q01}
+  - {question: "Give all-India total GMV.", answer_id: Q01}
+  - {question: "How many restaurants ran Boost at least once?", answer_id: Q02}
+  - {question: "What is the overall CTR of Boost?", answer_id: Q03}
+  - {question: "Give Boost click-through rate using all served impressions.", answer_id: Q03}
+  - {question: "What share of Boost clicks led to an order?", answer_id: Q04}
+  - {question: "What was total ad spend?", answer_id: Q05}
+  - {question: "How much did restaurants pay for valid Boost clicks?", answer_id: Q05}
+  - {question: "What is the ROAS of Boost the way sales measures it?", answer_id: Q06}
+  - {question: "What is the seven-day last-click attributed ROAS?", answer_id: Q06}
+  - {question: "Which city has the highest CTR?", answer_id: Q07}
+  - {question: "Which cuisine converts clicks to orders best?", answer_id: Q08}
+  - {question: "After launch, is the average order value different at restaurants that ran Boost?", answer_id: Q09}
+  - {question: "Which week had the lowest GMV in Kolkata, and by how much did it fall?", answer_id: Q10}
+  - {question: "What share of orders were cancelled, and what share failed at payment?", answer_id: Q11}
+  - {question: "Which restaurant spent the most on Boost, and how much?", answer_id: Q12}
+  - {question: "What share of all ad spend comes from the top 10% of advertisers?", answer_id: Q13}
+  - {question: "How did all-India GMV change in week 21 compared with week 20?", answer_id: Q14}
+  - {question: "How many distinct customers clicked an ad and then ordered from that restaurant?", answer_id: Q15}
+  - {question: "Count unique customers who clicked and later ordered from the same restaurant.", answer_id: Q15}
+
+headline_values:
+  Q01: {column: gmv_inr}
+  Q02: {column: restaurants}
+  Q03: {column: ctr}
+  Q04: {column: conversion_rate}
+  Q05: {column: ad_spend_inr}
+  Q06: {column: roas}
+  Q07: {column: city_name}
+  Q08: {column: cuisine}
+  Q09:
+    operation: grouped_difference
+    group_column: advertiser_group
+    positive_group: Boost advertiser
+    negative_group: Non-advertiser
+    value_column: avg_order_value_inr
+  Q10: {column: analysis_week}
+  Q11: {column: cancelled_share}
+  Q12: {column: restaurant_id}
+  Q13: {column: top_decile_spend_share}
+  Q14:
+    operation: ordered_difference
+    order_column: analysis_week
+    value_column: gmv_inr
+  Q15: {column: distinct_customers}
+
+llm_contract:
+  response_format: >
+    Return one JSON object with either {"sql":"one read-only SQLite SELECT"}
+    or {"clarification":"one concise follow-up question"}. Do not return
+    explanations, markdown, or multiple SQL statements.
+  privacy: >
+    Only the user's question and this semantic contract are sent to the
+    configured model. Query results and warehouse rows must never be sent.
