@@ -1,6 +1,11 @@
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException
+import os
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from src.analytics.ai_analyst import (
@@ -10,10 +15,31 @@ from src.analytics.ai_analyst import (
     UnsafeQueryError,
     answer_question,
 )
-from src.analytics.ensure_warehouse import WarehouseBootstrapError
+from src.analytics.build_warehouse import DEFAULT_OUTPUT_PATH
+from src.analytics.ensure_warehouse import (
+    WarehouseBootstrapError,
+    ensure_warehouse,
+)
 
 
-app = FastAPI(title="Boost AI Analyst", version="1.0.0")
+_WAREHOUSE_EXECUTOR = ThreadPoolExecutor(
+    max_workers=1,
+    thread_name_prefix="warehouse-bootstrap",
+)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    database_path = Path(
+        os.getenv("BOOST_DATABASE_PATH", str(DEFAULT_OUTPUT_PATH))
+    )
+    app.state.warehouse_bootstrap = _WAREHOUSE_EXECUTOR.submit(
+        ensure_warehouse, database_path
+    )
+    yield
+
+
+app = FastAPI(title="Boost AI Analyst", version="1.0.0", lifespan=lifespan)
 
 
 class AskRequest(BaseModel):
@@ -27,7 +53,17 @@ class AskResponse(BaseModel):
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
+def health(request: Request) -> dict[str, str]:
+    bootstrap: Future[Path] = request.app.state.warehouse_bootstrap
+    if not bootstrap.done():
+        raise HTTPException(
+            status_code=503,
+            detail="Analytics warehouse is building.",
+        )
+    try:
+        bootstrap.result()
+    except WarehouseBootstrapError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
     return {"status": "ok"}
 
 

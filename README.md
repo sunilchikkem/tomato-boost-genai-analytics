@@ -182,8 +182,9 @@ The included `render.yaml` and `Dockerfile` define a separate Render API service
 
 1. In Render, create a **Blueprint** from the same GitHub repository.
 2. When prompted, set the `BOOST_LLM_API_KEY` secret in Render's environment.
-3. Wait for the initial dataset download and warehouse build to finish. Render's
-   health check is `GET /health`; the required endpoint is `POST /api/ask`.
+3. The API starts listening while it builds the warehouse in the background.
+   Render's `GET /health` check stays unready until the warehouse is ready; the
+   required analyst endpoint is `POST /api/ask`.
 4. Test the deployed API, replacing the host with the URL Render assigns:
 
    ```powershell

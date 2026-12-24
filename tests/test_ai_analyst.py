@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import sqlite3
+import threading
 import zipfile
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from fastapi.testclient import TestClient
 
 import src.analytics.ai_analyst as ai_analyst
 import src.analytics.ensure_warehouse as warehouse_bootstrap
+import src.api as api
 from src.analytics.ai_analyst import (
     ModelUnavailableError,
     QueryExecutionError,
@@ -233,6 +235,32 @@ def test_api_keeps_exact_response_contract() -> None:
     assert response.status_code == 200
     assert set(response.json()) == {"answer", "value", "sql"}
     assert response.json()["value"] == 438146397
+
+
+def test_health_waits_for_background_warehouse_bootstrap(monkeypatch, tmp_path) -> None:
+    bootstrap_started = threading.Event()
+    finish_bootstrap = threading.Event()
+    database_path = tmp_path / "boost.sqlite"
+
+    def slow_bootstrap(output_path: Path) -> Path:
+        bootstrap_started.set()
+        assert finish_bootstrap.wait(timeout=2)
+        return output_path.resolve()
+
+    monkeypatch.setattr(api, "ensure_warehouse", slow_bootstrap)
+    monkeypatch.setenv("BOOST_DATABASE_PATH", str(database_path))
+
+    with TestClient(api.app) as client:
+        assert bootstrap_started.wait(timeout=1)
+        response = client.get("/health")
+        assert response.status_code == 503
+
+        finish_bootstrap.set()
+        assert (
+            api.app.state.warehouse_bootstrap.result(timeout=2)
+            == database_path.resolve()
+        )
+        assert client.get("/health").status_code == 200
 
 
 def test_sqlite_authorizer_denies_data_changes(tmp_path: Path, monkeypatch) -> None:
