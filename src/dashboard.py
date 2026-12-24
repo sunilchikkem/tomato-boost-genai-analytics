@@ -1,5 +1,10 @@
 import sqlite3
+import sys
 from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 import pandas as pd
 import streamlit as st
@@ -14,7 +19,6 @@ from src.analytics.ai_analyst import (
 from src.analytics.ensure_warehouse import ensure_warehouse
 
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
 DATABASE_PATH = ROOT_DIR / "data" / "processed" / "boost.sqlite"
 
 
