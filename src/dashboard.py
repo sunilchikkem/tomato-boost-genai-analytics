@@ -16,6 +16,7 @@ from src.analytics.ai_analyst import (
     answer_question,
     configure_from_secrets,
 )
+from src.analytics.anomaly_detection import detect_city_week_anomalies
 from src.analytics.ensure_warehouse import ensure_warehouse
 
 
@@ -324,6 +325,96 @@ def render_ads_team_dashboard(city_week: pd.DataFrame) -> None:
     st.dataframe(weekly, width="stretch", hide_index=True)
 
 
+def render_anomaly_alerts(city_week: pd.DataFrame) -> None:
+    st.subheader("Anomaly alerts | City-week triage")
+    st.caption(
+        "Flags unusual changes in delivered GMV, delivered orders, or sessions "
+        "against each city's prior eight weeks."
+    )
+    alerts = detect_city_week_anomalies(city_week)
+    if alerts.empty:
+        st.info("No city-week metric alerts meet the current detection rule.")
+        return
+
+    city_filter, week_filter = st.columns(2)
+    cities = ["All cities"] + sorted(alerts["city_name"].unique().tolist())
+    selected_city = city_filter.selectbox(
+        "City", cities, key="anomaly_city"
+    )
+    week_min = int(city_week["analysis_week"].min())
+    week_max = int(city_week["analysis_week"].max())
+    selected_weeks = week_filter.slider(
+        "Analysis weeks",
+        min_value=week_min,
+        max_value=week_max,
+        value=(week_min, week_max),
+        key="anomaly_weeks",
+    )
+    filtered = alerts.loc[
+        alerts["analysis_week"].between(selected_weeks[0], selected_weeks[1])
+    ]
+    if selected_city != "All cities":
+        filtered = filtered.loc[filtered["city_name"] == selected_city]
+    if filtered.empty:
+        st.success("No alerts for this city and week range.")
+        return
+
+    alert_count, city_count = st.columns(2)
+    alert_count.metric("Flagged city-week metrics", len(filtered))
+    city_count.metric("Cities with alerts", filtered["city_name"].nunique())
+
+    display = filtered.copy()
+
+    def format_metric_value(row: pd.Series, column: str) -> str:
+        value = float(row[column])
+        if row["metric"] == "Delivered GMV":
+            return f"INR {value:,.0f}"
+        return f"{value:,.0f}"
+
+    display["Observed"] = display.apply(
+        lambda row: format_metric_value(row, "observed_value"), axis=1
+    )
+    display["Prior 8-week median"] = display.apply(
+        lambda row: format_metric_value(row, "baseline_median"), axis=1
+    )
+    display["Change vs baseline"] = display["change_pct"].map(
+        lambda value: f"{value:+.1%}"
+    )
+    display["Robust z-score"] = display["robust_z"].map(
+        lambda value: "n/a (flat history)"
+        if pd.isna(value)
+        else f"{value:+.2f}"
+    )
+    display = display[
+        [
+            "city_name",
+            "analysis_week",
+            "metric",
+            "Observed",
+            "Prior 8-week median",
+            "Change vs baseline",
+            "Robust z-score",
+        ]
+    ].rename(
+        columns={
+            "city_name": "City",
+            "analysis_week": "Week",
+            "metric": "Metric",
+        }
+    )
+    st.dataframe(display, width="stretch", hide_index=True)
+    st.caption(
+        "Alert rule: absolute change of at least 15% and absolute robust z-score "
+        "of at least 3, using 0.6745 x deviation / median absolute deviation. "
+        "If the baseline has zero variation, a 15% change is flagged with no "
+        "robust score. The first eight weeks have no trailing baseline."
+    )
+    st.info(
+        "These are statistical triage signals, not causal explanations. Check "
+        "app-version, weather, campaign, and operational context before acting."
+    )
+
+
 def render_restaurant_dashboard() -> None:
     st.subheader("Restaurant | Your Boost performance")
     restaurants = load_restaurants()
@@ -506,12 +597,19 @@ with st.spinner("Preparing the analytics warehouse on first start..."):
     ensure_warehouse(DATABASE_PATH)
 
 city_week = load_city_week()
-ads_tab, restaurant_tab, analyst_tab = st.tabs(
-    ["Ads team dashboard", "Restaurant dashboard", "AI analyst"]
+ads_tab, restaurant_tab, anomaly_tab, analyst_tab = st.tabs(
+    [
+        "Ads team dashboard",
+        "Restaurant dashboard",
+        "Anomaly alerts",
+        "AI analyst",
+    ]
 )
 with ads_tab:
     render_ads_team_dashboard(city_week)
 with restaurant_tab:
     render_restaurant_dashboard()
+with anomaly_tab:
+    render_anomaly_alerts(city_week)
 with analyst_tab:
     render_ai_analyst()

@@ -1,9 +1,10 @@
 # Tomato Boost analytics
 
-This workspace contains a local Streamlit dashboard with separate ads-team and
-restaurant views, plus a one-page CFO readout for the first 12 questions in the
-supplied business-question list. The report retains the SQL for each answer and
-checks the query results against the displayed figures before it is generated.
+This workspace contains a local Streamlit dashboard with ads-team, restaurant,
+and anomaly-alert views, plus a separate executive readout and business-question
+report. The 12-question report includes the CFO memo. The executive readout
+distinguishes attributed from incremental ad performance, recommends pricing and
+targeting tests, and summarizes the week-21 Kolkata GMV investigation.
 
 ## Requirements
 
@@ -25,6 +26,12 @@ market-level city/week trends and the **Restaurant dashboard** tab for a
 restaurant's sales and Boost campaign performance. The restaurant selector lists
 Boost advertisers and defaults to the one with the highest valid click spend.
 
+The **Anomaly alerts** tab flags city-week delivered GMV, order, or session
+changes that differ by at least 15% from that city's trailing eight-week median
+and have a robust z-score of at least 3 in magnitude. It exposes the observed
+value, baseline, percent change, and score. The first eight weeks have no
+trailing baseline; alerts are triage signals, not causal findings.
+
 ## Build the warehouse from raw CSVs
 
 Extract the seven supplied CSVs into `data\raw\`, as described in
@@ -39,10 +46,13 @@ builder refuses to overwrite it; add `--replace` to atomically replace it only
 after a successful build and integrity checks. To build a separate copy, pass
 `--output .\data\processed\boost-rebuild.sqlite`.
 
-## Build the CFO readout
+## Build the executive readout
 
-The report uses `outputs\answer_table.csv` and the SQLite warehouse. Regenerate
-the one-page PDF and its 12-question SQL audit table with:
+The report checks its Q01-Q12 answer values against the read-only warehouse and
+uses the reproducible incrementality and week-21 analysis outputs. Run those two
+analysis commands first if their JSON outputs are missing or need refreshing.
+Generate the separate two-page executive readout and the one-page business report
+(CFO memo plus all 12 answers), along with the SQL audit table, with:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.reports.build_cfo_report
@@ -50,12 +60,13 @@ the one-page PDF and its 12-question SQL audit table with:
 
 Outputs:
 
-- `outputs\executive_readout.pdf` — one-page CFO memo and 12 Q&A.
-- `outputs\report_answers.csv` — those 12 answers with their SQL.
+- `outputs\executive_readout.pdf` — separate two-page M7 executive readout on incrementality, pricing/targeting, and the week-21 Kolkata incident.
+- `outputs\CFO_Memo_and_12_Business_Questions.pdf` — one-page CFO memo plus all 12 validated business-question answers.
+- `outputs\report_answers.csv` — validated Q01-Q12 answers with their SQL.
 
 The supplied source question file contains 15 questions. Per the revised scope,
-this report covers Q01–Q12; Q13–Q15 remain in the full `outputs\answer_table.csv`,
-but are not part of this readout.
+the report covers Q01-Q12; Q13-Q15 remain in the full
+`outputs\answer_table.csv`.
 
 ## Warehouse models and tests
 
