@@ -214,7 +214,10 @@ def _generate_sql(question: str) -> tuple[str | None, str | None]:
                     "one concise clarification instead of guessing. Return a "
                     "single SELECT query; never emit writes or SQL comments. "
                     "Do not claim causality from attributed ROAS. The application "
-                    "executes SQL locally; never request or return data rows."
+                    "executes SQL locally; never request or return data rows. "
+                    "Use fact_attributed_orders only for order_id/click_id. "
+                    "GMV belongs to fact_orders.gmv_inr; join fact_orders to "
+                    "fact_attributed_orders using order_id."
                     f"\n\nSemantic contract:\n{yaml.safe_dump(layer, sort_keys=False)}"
                 ),
             },
@@ -289,10 +292,18 @@ def _validate_sql(sql: str) -> str:
     allowed_tables = {
         name.casefold() for name in _load_semantic_layer()["tables"]
     }
+    table_columns = {
+        name.casefold(): {
+            str(column).casefold()
+            for column in specification.get("columns", [])
+        }
+        for name, specification in _load_semantic_layer()["tables"].items()
+    }
     cte_names = {
         cte.alias_or_name.casefold()
         for cte in statement.find_all(exp.CTE)
     }
+    table_aliases: dict[str, str] = {}
     for table in statement.find_all(exp.Table):
         table_name = table.name.casefold()
         if table.db or table.catalog:
@@ -300,6 +311,28 @@ def _validate_sql(sql: str) -> str:
         if table_name not in allowed_tables and table_name not in cte_names:
             raise UnsafeQueryError(
                 f"Table '{table.name}' is not in the semantic-layer allowlist."
+            )
+        if table_name in allowed_tables:
+            table_aliases[table.alias_or_name.casefold()] = table_name
+    for column in statement.find_all(exp.Column):
+        qualifier = column.table.casefold()
+        if not qualifier:
+            referenced_tables = set(table_aliases.values())
+            if len(referenced_tables) == 1:
+                resolved_table = next(iter(referenced_tables))
+                if column.name.casefold() not in table_columns.get(resolved_table, set()):
+                    raise UnsafeQueryError(
+                        f"Column '{column.name}' is not defined on table "
+                        f"'{resolved_table}'."
+                    )
+            continue
+        resolved_table = table_aliases.get(qualifier)
+        if resolved_table is None:
+            continue
+        if column.name.casefold() not in table_columns.get(resolved_table, set()):
+            raise UnsafeQueryError(
+                f"Column '{column.name}' is not defined on table "
+                f"'{resolved_table}'."
             )
     for function in statement.find_all(exp.Func):
         function_name = (

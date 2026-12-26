@@ -64,6 +64,7 @@ Outputs:
 - `outputs\CFO_Memo_and_12_Business_Questions.pdf` — one-page CFO memo plus all 12 validated business-question answers.
 - `outputs\report_answers.csv` — validated Q01-Q12 answers with their SQL.
 - `outputs\Complete_Project_Report.pdf` — consolidated public checklist report covering M1-M7, all 15 questions, the analysis results, bonus anomaly alerts, and evidence limitations.
+- `outputs\AI_Interview_Walkthrough_Preparation.pdf` — supplementary speaking preparation for the post-submission walkthrough; it is not an evaluation deliverable.
 
 The supplied source question file contains 15 questions. Per the revised scope,
 the report covers Q01-Q12; Q13-Q15 remain in the full

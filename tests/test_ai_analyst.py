@@ -51,6 +51,18 @@ def test_validator_allows_readonly_select_and_caps_result_limit() -> None:
     assert "LIMIT 201" in sql
 
 
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT gmv_inr FROM fact_attributed_orders",
+        "SELECT a.gmv_inr FROM fact_attributed_orders AS a",
+    ],
+)
+def test_validator_rejects_columns_not_defined_on_attribution_table(sql: str) -> None:
+    with pytest.raises(UnsafeQueryError, match="not defined"):
+        _validate_sql(sql)
+
+
 def test_headline_values_are_derived_from_comparison_rows() -> None:
     assert _extract_example_value(
         "Q09",
