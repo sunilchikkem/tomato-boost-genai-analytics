@@ -35,7 +35,7 @@
       "expected_value": "0.022936636951686542",
       "actual_value": 0.022936636951686542,
       "passed": true,
-      "sql": "WITH click_totals AS (SELECT COUNT(DISTINCT click_id) AS clicks FROM fact_ad_clicks WHERE valid_campaign_click = 1), impression_totals AS (SELECT SUM(impressions) AS impressions FROM fact_ad_impressions WHERE valid_campaign_day = 1) SELECT 1.0 * clicks / NULLIF(impressions, 0) AS ctr FROM click_totals CROSS JOIN impression_totals LIMIT 201"
+      "sql": "SELECT 1.0 * SUM(valid_clicks) / NULLIF(SUM(impressions), 0) AS ctr FROM fact_city_week LIMIT 201"
     },
     {
       "expected_id": "Q03",
@@ -43,7 +43,7 @@
       "expected_value": "0.022936636951686542",
       "actual_value": 0.022936636951686542,
       "passed": true,
-      "sql": "WITH click_totals AS (SELECT COUNT(DISTINCT click_id) AS clicks FROM fact_ad_clicks WHERE valid_campaign_click = 1), impression_totals AS (SELECT SUM(impressions) AS impressions FROM fact_ad_impressions WHERE valid_campaign_day = 1) SELECT 1.0 * clicks / NULLIF(impressions, 0) AS ctr FROM click_totals CROSS JOIN impression_totals LIMIT 201"
+      "sql": "SELECT 1.0 * SUM(valid_clicks) / NULLIF(SUM(impressions), 0) AS ctr FROM fact_city_week LIMIT 201"
     },
     {
       "expected_id": "Q04",
@@ -51,7 +51,7 @@
       "expected_value": "0.06305220084822027",
       "actual_value": 0.06305220084822027,
       "passed": true,
-      "sql": "SELECT 1.0 * COUNT(DISTINCT a.order_id) / NULLIF((SELECT COUNT(DISTINCT click_id) FROM fact_ad_clicks WHERE valid_campaign_click = 1), 0) AS conversion_rate, COUNT(DISTINCT a.order_id) AS attributed_orders FROM fact_attributed_orders AS a LIMIT 201"
+      "sql": "SELECT 1.0 * SUM(attributed_orders) / NULLIF(SUM(valid_clicks), 0) AS conversion_rate, SUM(attributed_orders) AS attributed_orders FROM fact_city_week LIMIT 201"
     },
     {
       "expected_id": "Q05",
@@ -99,7 +99,7 @@
       "expected_value": "Pizza",
       "actual_value": "Pizza",
       "passed": true,
-      "sql": "WITH cuisine_clicks AS (SELECT r.cuisine, COUNT(DISTINCT k.click_id) AS clicks FROM fact_ad_clicks AS k JOIN dim_restaurant AS r USING (restaurant_id) WHERE k.valid_campaign_click = 1 GROUP BY r.cuisine), cuisine_orders AS (SELECT r.cuisine, COUNT(DISTINCT a.order_id) AS attributed_orders FROM fact_attributed_orders AS a JOIN fact_orders AS o USING (order_id) JOIN dim_restaurant AS r USING (restaurant_id) GROUP BY r.cuisine) SELECT c.cuisine, COALESCE(o.attributed_orders, 0) AS attributed_orders, c.clicks, 1.0 * COALESCE(o.attributed_orders, 0) / NULLIF(c.clicks, 0) AS conversion_rate FROM cuisine_clicks AS c LEFT JOIN cuisine_orders AS o USING (cuisine) ORDER BY conversion_rate DESC LIMIT 1"
+      "sql": "WITH click_counts AS (SELECT restaurant_id, COUNT(*) AS clicks FROM fact_ad_clicks WHERE valid_campaign_click = 1 GROUP BY restaurant_id), cuisine_clicks AS (SELECT r.cuisine, SUM(c.clicks) AS clicks FROM click_counts AS c JOIN dim_restaurant AS r USING (restaurant_id) GROUP BY r.cuisine), cuisine_orders AS (SELECT r.cuisine, COUNT(*) AS attributed_orders FROM fact_attributed_orders AS a JOIN fact_orders AS order_fact USING (order_id) JOIN dim_restaurant AS r USING (restaurant_id) GROUP BY r.cuisine) SELECT c.cuisine, COALESCE(co.attributed_orders, 0) AS attributed_orders, c.clicks, 1.0 * COALESCE(co.attributed_orders, 0) / NULLIF(c.clicks, 0) AS conversion_rate FROM cuisine_clicks AS c LEFT JOIN cuisine_orders AS co USING (cuisine) ORDER BY conversion_rate DESC LIMIT 1"
     },
     {
       "expected_id": "Q09",
@@ -139,7 +139,7 @@
       "expected_value": "0.19258741598977103",
       "actual_value": 0.19258741598977103,
       "passed": true,
-      "sql": "WITH advertiser_spend AS (SELECT restaurant_id, SUM(cost_inr) AS spend_inr FROM fact_ad_clicks WHERE valid_campaign_click = 1 GROUP BY restaurant_id), ranked AS (SELECT restaurant_id, spend_inr, ROW_NUMBER() OVER (ORDER BY spend_inr DESC, restaurant_id) AS spend_rank FROM advertiser_spend), totals AS (SELECT COUNT(*) AS advertiser_count, SUM(spend_inr) AS total_spend FROM advertiser_spend) SELECT SUM(CASE WHEN r.spend_rank <= CAST((t.advertiser_count + 9) / 10 AS INTEGER) THEN r.spend_inr ELSE 0 END) / NULLIF(t.total_spend, 0) AS top_decile_spend_share, CAST((t.advertiser_count + 9) / 10 AS INTEGER) AS advertisers_in_top_decile FROM ranked AS r CROSS JOIN totals AS t LIMIT 201"
+      "sql": "WITH advertiser_spend AS (SELECT click_fact.restaurant_id, SUM(click_fact.cost_inr) AS spend_inr FROM fact_ad_clicks AS click_fact WHERE click_fact.valid_campaign_click = 1 GROUP BY click_fact.restaurant_id), ranked AS (SELECT advertiser.restaurant_id, advertiser.spend_inr, ROW_NUMBER() OVER (ORDER BY advertiser.spend_inr DESC, advertiser.restaurant_id) AS spend_rank FROM advertiser_spend AS advertiser), totals AS (SELECT COUNT(*) AS advertiser_count, SUM(advertiser.spend_inr) AS total_spend FROM advertiser_spend AS advertiser) SELECT SUM(CASE WHEN ranked.spend_rank <= CAST((totals.advertiser_count + 9) / 10 AS INTEGER) THEN ranked.spend_inr ELSE 0 END) / NULLIF(totals.total_spend, 0) AS top_decile_spend_share, CAST((totals.advertiser_count + 9) / 10 AS INTEGER) AS advertisers_in_top_decile FROM ranked CROSS JOIN totals LIMIT 201"
     },
     {
       "expected_id": "Q14",

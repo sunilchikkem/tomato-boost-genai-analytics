@@ -132,6 +132,8 @@ CREATE INDEX IF NOT EXISTS idx_clicks_valid_city_date
     ON fact_ad_clicks (valid_campaign_click, city_id, date_key);
 CREATE INDEX IF NOT EXISTS idx_clicks_valid_restaurant
     ON fact_ad_clicks (valid_campaign_click, restaurant_id);
+CREATE INDEX IF NOT EXISTS idx_clicks_valid_restaurant_spend
+    ON fact_ad_clicks (valid_campaign_click, restaurant_id, cost_inr);
 CREATE INDEX IF NOT EXISTS idx_impressions_date
     ON fact_ad_impressions (date_key);
 CREATE INDEX IF NOT EXISTS idx_impressions_valid_city_date
