@@ -17,6 +17,7 @@ from src.analytics.ai_analyst import (
     configure_from_secrets,
 )
 from src.analytics.anomaly_detection import detect_city_week_anomalies
+from src.analytics.charting import query_chart_data
 from src.analytics.planning import forecast_gmv, optimize_budget
 from src.analytics.ensure_warehouse import ensure_warehouse
 
@@ -127,24 +128,12 @@ def render_ai_analyst() -> None:
 
     st.markdown("#### Query result and chart")
     st.dataframe(results, width="stretch", hide_index=True)
-    numeric_columns = [
-        column
-        for column in results.columns
-        if pd.api.types.is_numeric_dtype(results[column])
-    ]
-    if not numeric_columns:
+    chart_data, kind = query_chart_data(results)
+    if kind == "none":
         st.info("This result has no numeric measure to chart.")
-        return
-    if len(results) > 1 and len(results.columns) > 1:
-        category = results.columns[0]
-        chart_data = results.set_index(category)[numeric_columns]
-        if "week" in category.casefold() or "date" in category.casefold():
-            st.line_chart(chart_data)
-        else:
-            st.bar_chart(chart_data)
+    elif kind == "line":
+        st.line_chart(chart_data)
     else:
-        chart_data = results.loc[0, numeric_columns].to_frame("Value")
-        chart_data.index.name = "Metric"
         st.bar_chart(chart_data)
 
 
