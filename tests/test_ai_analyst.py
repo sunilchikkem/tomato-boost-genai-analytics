@@ -219,11 +219,11 @@ def test_gemini_request_without_api_key_fails_before_network_call(monkeypatch) -
         answer_question("How many unique campaign restaurants are there?")
 
 
-def test_model_api_error_includes_provider_status_without_response_body(monkeypatch) -> None:
+def test_model_api_error_reports_sanitized_provider_detail(monkeypatch) -> None:
     def unauthorized_post(*args, **kwargs):
         return httpx.Response(
             401,
-            json={"error": {"message": "private provider response"}},
+            json={"error": {"message": "Invalid API key: gemini-test-key"}},
             request=httpx.Request("POST", args[0]),
         )
 
@@ -238,7 +238,8 @@ def test_model_api_error_includes_provider_status_without_response_body(monkeypa
     with pytest.raises(ModelUnavailableError, match="HTTP 401") as error:
         answer_question("How many campaigns are there in total?")
 
-    assert "private provider response" not in str(error.value)
+    assert "Invalid API key" in str(error.value)
+    assert "gemini-test-key" not in str(error.value)
 
 
 @pytest.mark.skipif(not DATABASE_PATH.is_file(), reason="prepared warehouse is not present")

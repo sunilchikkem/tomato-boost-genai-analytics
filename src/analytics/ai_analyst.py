@@ -266,9 +266,26 @@ def _generate_sql(question: str) -> tuple[str | None, str | None]:
             if isinstance(error, httpx.HTTPStatusError)
             else ""
         )
+        provider_detail = ""
+        if isinstance(error, httpx.HTTPStatusError):
+            try:
+                provider_error = error.response.json().get("error", {})
+            except (ValueError, AttributeError):
+                provider_error = {}
+            if isinstance(provider_error, dict):
+                message = provider_error.get("message")
+                if isinstance(message, str) and message.strip():
+                    if api_key:
+                        message = message.replace(api_key, "[redacted]")
+                    message = re.sub(
+                        r"(?i)(bearer\s+)[^\s,;]+",
+                        r"\1[redacted]",
+                        message,
+                    )
+                    provider_detail = f" Provider detail: {message[:240]}."
         raise ModelUnavailableError(
             "The configured model API is unavailable."
-            f"{provider_status} Check the base URL, model "
+            f"{provider_status}{provider_detail} Check the base URL, model "
             "name, network access, and API credentials; configure "
             "BOOST_LLM_BASE_URL, BOOST_LLM_MODEL, and BOOST_LLM_API_KEY."
         ) from error
