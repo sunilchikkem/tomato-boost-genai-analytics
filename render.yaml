@@ -3,6 +3,7 @@ services:
     name: boost-analytics-api
     runtime: docker
     plan: free
+    autoDeploy: true
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     envVars:
