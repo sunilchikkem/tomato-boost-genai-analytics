@@ -1,5 +1,26 @@
 # Tomato Boost analytics
 
+## Budget optimiser and forecast
+
+The Streamlit **Budget optimiser** tab recommends city-level spend moves at a
+fixed weekly budget. It uses the latest eight weeks of average spend and
+attributed GMV, with configurable city shift limits and an incrementality
+assumption. The default factor is 0.50 / 3.55, based on the aggregate rollout
+estimate and comparable naive ROAS. A concave logarithmic response curve is
+assumed for each city and the allocation maximizes scenario GMV subject to
+the limits. This is a planning scenario, not a measured city response or a
+causal guarantee. Cities without positive spend and GMV retain their baseline.
+
+The **GMV forecast** tab projects delivered GMV for one to eight weeks for all
+cities or a selected city. It fits a damped linear trend on up to 12 recent
+weeks. Approximate 80% intervals use horizon-specific 80th percentiles of
+absolute rolling-origin forecast errors. The tab includes calibration sample
+counts, backtest errors and mean absolute error. Small samples, structural
+changes and overlapping backtest windows limit confidence in future coverage.
+
+Run the planning tests with
+`.\.venv\Scripts\python.exe -m pytest tests/test_planning.py -q`.
+
 This workspace contains a local Streamlit dashboard with ads-team, restaurant,
 and anomaly-alert views, plus a separate executive readout and business-question
 report. The 12-question report includes the CFO memo. The executive readout

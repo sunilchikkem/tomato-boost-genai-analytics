@@ -17,10 +17,59 @@ from src.analytics.ai_analyst import (
     configure_from_secrets,
 )
 from src.analytics.anomaly_detection import detect_city_week_anomalies
+from src.analytics.planning import forecast_gmv, optimize_budget
 from src.analytics.ensure_warehouse import ensure_warehouse
 
 
 DATABASE_PATH = ROOT_DIR / "data" / "processed" / "boost.sqlite"
+
+
+def render_budget_planner(city_week: pd.DataFrame) -> None:
+    st.subheader("Budget optimiser")
+    st.caption("Weekly city-level scenario using the latest eight weeks. Recommendations are simulated and do not change campaigns.")
+    recent = city_week[city_week.analysis_week > city_week.analysis_week.max() - 8]
+    baseline = recent.groupby("city_name").valid_spend_inr.mean().sum()
+    shift = st.slider("Maximum city spend change (%)", 0, 50, 30) / 100
+    factor = st.number_input("Incremental / attributed GMV assumption", 0.0, 2.0,
+                             float(0.50 / 3.55), 0.01, format="%.3f")
+    st.metric("Baseline weekly spend", f"₹{baseline:,.0f}")
+    try:
+        plan = optimize_budget(city_week, float(baseline), shift, factor)
+    except ValueError as error:
+        st.warning(str(error))
+        return
+    current = plan.baseline_incremental_gmv_inr.sum()
+    proposed = plan.scenario_incremental_gmv_inr.sum()
+    a, b, c = st.columns(3)
+    a.metric("Baseline scenario GMV", f"₹{current:,.0f}")
+    b.metric("Optimised scenario GMV", f"₹{proposed:,.0f}")
+    c.metric("Scenario gain", f"₹{proposed - current:,.0f}")
+    st.bar_chart(plan.set_index("city")[["baseline_spend_inr", "recommended_spend_inr"]])
+    st.dataframe(plan, hide_index=True, width="stretch")
+    st.caption("Positive move_spend_inr means add spend. The assumed diminishing-return curve and shared incrementality factor are not measured city-level causal effects. Adjust assumptions before acting.")
+
+
+def render_forecast(city_week: pd.DataFrame) -> None:
+    st.subheader("Delivered GMV forecast")
+    cities = ["All cities", *sorted(city_week.city_name.unique().tolist())]
+    city = st.selectbox("Forecast market", cities)
+    horizon = st.slider("Forecast weeks", 1, 8, 4)
+    data = city_week if city == "All cities" else city_week[city_week.city_name == city]
+    try:
+        forecast, backtest = forecast_gmv(data, horizon)
+    except ValueError as error:
+        st.warning(str(error))
+        return
+    history = data.groupby("analysis_week").delivered_gmv_inr.sum().sort_index()
+    chart = forecast.set_index("analysis_week")[["forecast_inr", "lower_80_inr", "upper_80_inr"]].copy()
+    chart = chart.join(history.rename("actual_inr"), how="outer").sort_index()
+    st.line_chart(chart)
+    st.dataframe(forecast, hide_index=True, width="stretch")
+    mae = backtest.absolute_error_inr.mean()
+    st.metric("Rolling backtest mean absolute error", f"₹{mae:,.0f}")
+    with st.expander("Backtest results"):
+        st.dataframe(backtest, hide_index=True, width="stretch")
+    st.caption("Bounds use the 80th percentile of historical rolling-origin absolute errors for each horizon. Coverage is approximate and may change with market conditions.")
 
 
 def _read_query(
@@ -597,12 +646,14 @@ with st.spinner("Preparing the analytics warehouse on first start..."):
     ensure_warehouse(DATABASE_PATH)
 
 city_week = load_city_week()
-ads_tab, restaurant_tab, anomaly_tab, analyst_tab = st.tabs(
+ads_tab, restaurant_tab, anomaly_tab, analyst_tab, budget_tab, forecast_tab = st.tabs(
     [
         "Ads team dashboard",
         "Restaurant dashboard",
         "Anomaly alerts",
         "AI analyst",
+        "Budget optimiser",
+        "GMV forecast",
     ]
 )
 with ads_tab:
@@ -613,3 +664,7 @@ with anomaly_tab:
     render_anomaly_alerts(city_week)
 with analyst_tab:
     render_ai_analyst()
+with budget_tab:
+    render_budget_planner(city_week)
+with forecast_tab:
+    render_forecast(city_week)
