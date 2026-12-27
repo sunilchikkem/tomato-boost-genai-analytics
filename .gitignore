@@ -6,3 +6,5 @@ data/raw/*.csv
 data/raw/*.zip
 data/processed/*.sqlite
 data/processed/*.db
+outputs/AI_Interview_Walkthrough_Preparation.md
+outputs/AI_Interview_Walkthrough_Preparation.pdf
