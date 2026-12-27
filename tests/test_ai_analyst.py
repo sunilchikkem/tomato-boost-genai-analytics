@@ -159,20 +159,25 @@ def test_gemini_model_request_uses_configured_endpoint_and_key(monkeypatch) -> N
         return httpx.Response(
             200,
             json={
-                "choices": [
+                "candidates": [
                     {
-                        "message": {
-                            "content": (
-                                '{"sql":"SELECT COUNT(DISTINCT restaurant_id) '
-                                'AS restaurants FROM dim_campaign"}'
-                            )
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": (
+                                        '{"sql":"SELECT COUNT(DISTINCT restaurant_id) '
+                                        'AS restaurants FROM dim_campaign"}'
+                                    )
+                                }
+                            ]
                         }
                     }
                 ]
             },
             request=httpx.Request(
                 "POST",
-                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                "gemini-3.1-flash-lite:generateContent",
             ),
         )
 
@@ -189,11 +194,17 @@ def test_gemini_model_request_uses_configured_endpoint_and_key(monkeypatch) -> N
 
     assert result.value == 411
     assert request_details["url"] == (
-        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        "gemini-3.1-flash-lite:generateContent"
     )
-    assert request_details["json"]["model"] == "gemini-3.1-flash-lite"
-    assert request_details["json"]["response_format"] == {"type": "json_object"}
-    assert request_details["headers"]["Authorization"] == "Bearer gemini-test-key"
+    assert request_details["json"]["generationConfig"]["responseMimeType"] == (
+        "application/json"
+    )
+    assert request_details["json"]["generationConfig"]["responseSchema"]["properties"] == {
+        "sql": {"type": "STRING"},
+        "clarification": {"type": "STRING"},
+    }
+    assert request_details["headers"]["x-goog-api-key"] == "gemini-test-key"
 
 
 def test_gemini_request_without_api_key_fails_before_network_call(monkeypatch) -> None:

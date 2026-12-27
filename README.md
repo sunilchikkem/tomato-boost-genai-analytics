@@ -147,10 +147,12 @@ Invoke-RestMethod -Method Post `
   -Body '{"question":"What was total GMV over the six months?"}'
 ```
 
-Curated questions work without a model. For other questions, this project can
-use Google's Gemini API. Google currently lists `gemini-3.1-flash-lite` as
-eligible for its free tier; access is quota-limited, and Google may use free-tier
-prompts and responses to improve its products. Review Google's current
+Curated questions work without a model. Other questions use Google's native
+Gemini `generateContent` API, including its JSON response schema, or an
+OpenAI-compatible chat-completions provider. Google currently lists
+`gemini-3.1-flash-lite` as eligible for its free tier; access is quota-limited,
+and Google may use free-tier prompts and responses to improve its products.
+Review Google's current
 [Gemini API pricing and terms](https://ai.google.dev/gemini-api/docs/pricing)
 before using it with sensitive data. Create a key in
 [Google AI Studio](https://aistudio.google.com/apikey), then configure:
@@ -161,10 +163,11 @@ $env:BOOST_LLM_MODEL = "gemini-3.1-flash-lite"
 $env:BOOST_LLM_API_KEY = "your-gemini-api-key"
 ```
 
-The project also supports other OpenAI-compatible APIs by changing those
-settings. Only the question and semantic definitions are sent to the model; SQL
-execution and warehouse results stay local. Never commit API keys to the
-repository.
+For Gemini, keep the base URL, model name, and API key aligned as shown. For
+other providers, configure their OpenAI-compatible chat-completions base URL,
+model, and key. Only the question and semantic definitions are sent to the
+model; SQL execution and warehouse results stay local. Never commit API keys to
+the repository.
 
 The app automatically downloads the public source archive from the project
 dataset URL and builds the ignored SQLite warehouse on first startup. Set

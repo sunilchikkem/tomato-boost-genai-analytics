@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote, urlsplit
 
 import httpx
 import sqlglot
@@ -198,36 +199,62 @@ def _generate_sql(question: str) -> tuple[str | None, str | None]:
             "OpenAI API credentials are not configured. Set OPENAI_API_KEY or "
             "BOOST_LLM_API_KEY in the hosting platform's private secrets."
         )
-    headers = {"Content-Type": "application/json"}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
-    payload = {
-        "model": model,
-        "temperature": 0,
-        "messages": [
-            {
-                "role": "system",
-                "content": (
-                    "You are a read-only SQLite analyst. Use only tables and "
-                    "metrics in this semantic contract. Return valid JSON only. "
-                    "If the request has multiple plausible metric meanings, ask "
-                    "one concise clarification instead of guessing. Return a "
-                    "single SELECT query; never emit writes or SQL comments. "
-                    "Do not claim causality from attributed ROAS. The application "
-                    "executes SQL locally; never request or return data rows. "
-                    "Use fact_attributed_orders only for order_id/click_id. "
-                    "GMV belongs to fact_orders.gmv_inr; join fact_orders to "
-                    "fact_attributed_orders using order_id."
-                    f"\n\nSemantic contract:\n{yaml.safe_dump(layer, sort_keys=False)}"
-                ),
+    system_prompt = (
+        "You are a read-only SQLite analyst. Use only tables and "
+        "metrics in this semantic contract. Return valid JSON only. "
+        "If the request has multiple plausible metric meanings, ask "
+        "one concise clarification instead of guessing. Return a "
+        "single SELECT query; never emit writes or SQL comments. "
+        "Do not claim causality from attributed ROAS. The application "
+        "executes SQL locally; never request or return data rows. "
+        "Use fact_attributed_orders only for order_id/click_id. "
+        "GMV belongs to fact_orders.gmv_inr; join fact_orders to "
+        "fact_attributed_orders using order_id."
+        f"\n\nSemantic contract:\n{yaml.safe_dump(layer, sort_keys=False)}"
+    )
+    is_gemini = "generativelanguage.googleapis.com" in base_url.casefold()
+    if is_gemini:
+        parsed_base_url = urlsplit(base_url)
+        endpoint = (
+            f"{parsed_base_url.scheme}://{parsed_base_url.netloc}/v1beta/models/"
+            f"{quote(model, safe='')}:generateContent"
+        )
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key or "",
+        }
+        payload = {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": question}]}],
+            "generationConfig": {
+                "temperature": 0,
+                "responseMimeType": "application/json",
+                "responseSchema": {
+                    "type": "OBJECT",
+                    "properties": {
+                        "sql": {"type": "STRING"},
+                        "clarification": {"type": "STRING"},
+                    },
+                },
             },
-            {"role": "user", "content": question},
-        ],
-        "response_format": {"type": "json_object"},
-    }
+        }
+    else:
+        endpoint = f"{base_url}/chat/completions"
+        headers = {"Content-Type": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        payload = {
+            "model": model,
+            "temperature": 0,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": question},
+            ],
+            "response_format": {"type": "json_object"},
+        }
     try:
         response = httpx.post(
-            f"{base_url}/chat/completions",
+            endpoint,
             headers=headers,
             json=payload,
             timeout=45,
@@ -247,7 +274,15 @@ def _generate_sql(question: str) -> tuple[str | None, str | None]:
         ) from error
 
     try:
-        content = response.json()["choices"][0]["message"]["content"]
+        response_body = response.json()
+        if is_gemini:
+            content = "".join(
+                part["text"]
+                for part in response_body["candidates"][0]["content"]["parts"]
+                if isinstance(part.get("text"), str)
+            )
+        else:
+            content = response_body["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError, json.JSONDecodeError) as error:
         raise ModelResponseError(
             "The configured model returned an invalid chat-completion response."
